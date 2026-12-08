@@ -33,13 +33,17 @@ export const DEFAULT_RENT_PER_HOUR = 0.012; // charterhome.dev's cheapest home o
       * zero or NaN calls. Unset means the default; set means it must be usable as written.
      */
 export function sellerConfig(env = process.env) {
+  // Decimal as written only: Number() would also take hex ("0x1F90" is 8080), scientific
+  // notation for a port ("9e3"), surrounding whitespace and "Infinity", none of which an
+  // operator setting these variables means.
   const portText = env.SELLER_PORT;
-  const port = portText === undefined ? DEFAULT_PORT : Number(portText);
+  const port = portText === undefined ? DEFAULT_PORT : /^\d+$/.test(portText) ? Number(portText) : NaN;
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`SELLER_PORT must be a whole port number, 1 to 65535, got ${JSON.stringify(portText)}`);
   }
   const rentText = env.SELLER_RENT_PER_HOUR;
-  const rentPerHour = rentText === undefined ? DEFAULT_RENT_PER_HOUR : Number(rentText);
+  const rentPerHour = rentText === undefined ? DEFAULT_RENT_PER_HOUR
+    : /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(rentText) ? Number(rentText) : NaN;
   if (!Number.isFinite(rentPerHour) || rentPerHour <= 0) {
     throw new Error(`SELLER_RENT_PER_HOUR must be a positive number of dollars, got ${JSON.stringify(rentText)}`);
   }
