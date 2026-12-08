@@ -26,6 +26,28 @@ export const DEFAULT_PORT = 8080; // the home's https://<name>.homes... address 
 export const DEFAULT_PRICE = "$0.001"; // per call, x402 price syntax
 export const DEFAULT_RENT_PER_HOUR = 0.012; // charterhome.dev's cheapest home offer, 2026-12
 
+
+/**
+ * The operator's settings from the environment, checked before anything starts: a typo'd
+  * SELLER_PORT must not become a random port the home's https address never forwards to
+   * (Number('') is 0), and a typo'd SELLER_RENT_PER_HOUR must not report a break-even of
+      * zero or NaN calls. Unset means the default; set means it must be usable as written.
+     */
+export function sellerConfig(env = process.env) {
+  const portText = env.SELLER_PORT;
+  const port = portText === undefined ? DEFAULT_PORT : Number(portText);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`SELLER_PORT must be a whole port number, 1 to 65535, got ${JSON.stringify(portText)}`);
+  }
+  const rentText = env.SELLER_RENT_PER_HOUR;
+  const rentPerHour = rentText === undefined ? DEFAULT_RENT_PER_HOUR : Number(rentText);
+  if (!Number.isFinite(rentPerHour) || rentPerHour <= 0) {
+    throw new Error(`SELLER_RENT_PER_HOUR must be a positive number of dollars, got ${JSON.stringify(rentText)}`);
+  }
+  return { port, rentPerHour };
+}
+
+
 /** Where `charter-x402` keeps the home's key (CHARTER_X402_KEY_FILE overrides it). */
 export function keyFile(env = process.env) {
   return env.CHARTER_X402_KEY_FILE?.trim() || join(homedir(), ".charter", "x402.key");
@@ -200,8 +222,8 @@ export async function createSeller({
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const port = Number(process.env.SELLER_PORT ?? DEFAULT_PORT);
-  const rentPerHour = Number(process.env.SELLER_RENT_PER_HOUR ?? DEFAULT_RENT_PER_HOUR);
+  const { port, rentPerHour } = sellerConfig();
+
   const payTo = await sellerAddress();
   const seller = await createSeller({ payTo, price: process.env.SELLER_PRICE, rentPerHour, facilitatorUrl: process.env.SELLER_FACILITATOR });
   const { port: bound } = await seller.listen(port);
