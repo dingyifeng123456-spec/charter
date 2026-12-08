@@ -8,7 +8,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { privateKeyToAccount } from "viem/accounts";
-import { createSeller, NETWORK, protectedRoutes, sellerAddress, keyFile } from "./server.mjs";
+import { createSeller, NETWORK, protectedRoutes, sellerAddress, keyFile, sellerConfig } from "./server.mjs";
 import { buy } from "./buyer.mjs";
 import { breakEvenCallsPerHour, rentPerHourFromOffer, units, cheapestHttpHomeOffer, breakEvenTable } from "./breakeven.mjs";
 
@@ -180,5 +180,18 @@ test("a settlement failure never serves the answer", async () => {
   } finally {
     await other.close();
     await failing.close();
+  }
+});
+
+test("sellerConfig: defaults when unset, refuses a port or rent that cannot be used as written", () => {
+  assert.deepEqual(sellerConfig({}), { port: 8080, rentPerHour: 0.012 });
+  assert.deepEqual(sellerConfig({ SELLER_PORT: "9090", SELLER_RENT_PER_HOUR: "0.02" }), { port: 9090, rentPerHour: 0.02 });
+  // Number('') is 0: an empty port would bind a random one the home never forwards to,
+     // and an empty rent would report a break-even of zero calls.
+     for (const env of [{ SELLER_PORT: "" }, { SELLER_PORT: "808O" }, { SELLER_PORT: "0" }, { SELLER_PORT: "65536" }, { SELLER_PORT: "80.5" }]) {
+       assert.throws(() => sellerConfig(env), /SELLER_PORT must be a whole port number/, JSON.stringify(env));
+     }
+  for (const env of [{ SELLER_RENT_PER_HOUR: "" }, { SELLER_RENT_PER_HOUR: "free" }, { SELLER_RENT_PER_HOUR: "0" }, { SELLER_RENT_PER_HOUR: "-0.012" }]) {
+    assert.throws(() => sellerConfig(env), /SELLER_RENT_PER_HOUR must be a positive number/, JSON.stringify(env));
   }
 });
