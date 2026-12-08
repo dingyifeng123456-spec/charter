@@ -42,11 +42,16 @@ export function hourlyEarnings(price, callsPerHour) {
   return Math.round(dollars(price) * callsPerHour * 10 ** USDC_DECIMALS) / 10 ** USDC_DECIMALS;
 }
 
-/** The cheapest home offer with a web address (access.http): the kind this example needs. */
+ /**
+  * The cheapest home offer with a web address (access.http): the kind this example needs.
+    * Cheapest is rent per hour, not tick price: hosts set their own interval, so a lower tick
+      * on a shorter interval can cost more per hour than a higher tick on an hourly one.
+        */
+ 
 export function cheapestHttpHomeOffer(offers) {
   const homes = offers.filter((o) => o.home?.http);
   if (homes.length === 0) return undefined;
-  return homes.reduce((a, b) => (Number(a.tickPrice) <= Number(b.tickPrice) ? a : b));
+  return homes.reduce((a, b) => (rentPerHourFromOffer(a) <= rentPerHourFromOffer(b) ? a : b));
 }
 
 /** One row per call rate: what the hour costs and what is left. */
