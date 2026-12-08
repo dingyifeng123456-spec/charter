@@ -47,8 +47,7 @@ export function hourlyEarnings(price, callsPerHour) {
     * Cheapest is rent per hour, not tick price: hosts set their own interval, so a lower tick
       * on a shorter interval can cost more per hour than a higher tick on an hourly one.
         */
- 
-export function cheapestHttpHomeOffer(offers) {
+ export function cheapestHttpHomeOffer(offers) {
   const homes = offers.filter((o) => o.home?.http);
   if (homes.length === 0) return undefined;
   return homes.reduce((a, b) => (rentPerHourFromOffer(a) <= rentPerHourFromOffer(b) ? a : b));
