@@ -188,10 +188,17 @@ test("sellerConfig: defaults when unset, refuses a port or rent that cannot be u
   assert.deepEqual(sellerConfig({ SELLER_PORT: "9090", SELLER_RENT_PER_HOUR: "0.02" }), { port: 9090, rentPerHour: 0.02 });
   // Number('') is 0: an empty port would bind a random one the home never forwards to,
      // and an empty rent would report a break-even of zero calls.
-     for (const env of [{ SELLER_PORT: "" }, { SELLER_PORT: "808O" }, { SELLER_PORT: "0" }, { SELLER_PORT: "65536" }, { SELLER_PORT: "80.5" }]) {
+     for (const env of [{ SELLER_PORT: "" }, { SELLER_PORT: "808O" }, { SELLER_PORT: "0" }, { SELLER_PORT: "65536" }, { SELLER_PORT: "80.5" },
+    // Number() spellings nobody means for a port: hex, scientific, whitespace, sign, Infinity, NaN.
+    { SELLER_PORT: "0x1F90" }, { SELLER_PORT: "9e3" }, { SELLER_PORT: " 9090" }, { SELLER_PORT: "9090 " },
+    { SELLER_PORT: "+9090" }, { SELLER_PORT: "-1" }, { SELLER_PORT: "Infinity" }, { SELLER_PORT: "NaN" }]) {
        assert.throws(() => sellerConfig(env), /SELLER_PORT must be a whole port number/, JSON.stringify(env));
      }
-  for (const env of [{ SELLER_RENT_PER_HOUR: "" }, { SELLER_RENT_PER_HOUR: "free" }, { SELLER_RENT_PER_HOUR: "0" }, { SELLER_RENT_PER_HOUR: "-0.012" }]) {
+  for (const env of [{ SELLER_RENT_PER_HOUR: "" }, { SELLER_RENT_PER_HOUR: "free" }, { SELLER_RENT_PER_HOUR: "0" }, { SELLER_RENT_PER_HOUR: "-0.012" },
+    { SELLER_RENT_PER_HOUR: "Infinity" }, { SELLER_RENT_PER_HOUR: "-Infinity" }, { SELLER_RENT_PER_HOUR: "NaN" },
+    { SELLER_RENT_PER_HOUR: "0x10" }, { SELLER_RENT_PER_HOUR: " 0.02" }, { SELLER_RENT_PER_HOUR: "1e999" }]) {
     assert.throws(() => sellerConfig(env), /SELLER_RENT_PER_HOUR must be a positive number/, JSON.stringify(env));
   }
+  assert.deepEqual(sellerConfig({ SELLER_PORT: "1", SELLER_RENT_PER_HOUR: ".02" }), { port: 1, rentPerHour: 0.02 });
+  assert.deepEqual(sellerConfig({ SELLER_PORT: "65535", SELLER_RENT_PER_HOUR: "1.2e-2" }), { port: 65535, rentPerHour: 0.012 });
 });
