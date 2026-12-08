@@ -47,7 +47,6 @@ export function sellerConfig(env = process.env) {
   return { port, rentPerHour };
 }
 
-
 /** Where `charter-x402` keeps the home's key (CHARTER_X402_KEY_FILE overrides it). */
 export function keyFile(env = process.env) {
   return env.CHARTER_X402_KEY_FILE?.trim() || join(homedir(), ".charter", "x402.key");
@@ -223,7 +222,6 @@ export async function createSeller({
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { port, rentPerHour } = sellerConfig();
-
   const payTo = await sellerAddress();
   const seller = await createSeller({ payTo, price: process.env.SELLER_PRICE, rentPerHour, facilitatorUrl: process.env.SELLER_FACILITATOR });
   const { port: bound } = await seller.listen(port);
