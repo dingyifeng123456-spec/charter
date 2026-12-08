@@ -26,7 +26,6 @@ export const DEFAULT_PORT = 8080; // the home's https://<name>.homes... address 
 export const DEFAULT_PRICE = "$0.001"; // per call, x402 price syntax
 export const DEFAULT_RENT_PER_HOUR = 0.012; // charterhome.dev's cheapest home offer, 2026-12
 
-
 /**
  * The operator's settings from the environment, checked before anything starts: a typo'd
   * SELLER_PORT must not become a random port the home's https address never forwards to
