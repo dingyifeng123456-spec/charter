@@ -55,7 +55,7 @@ test("break-even maths", () => {
   // Cheapest is per hour, not per tick: 6000 per half hour is 0.012/h, dearer than 9000 hourly.
   const mixed = [
     { offerId: "short", tickPrice: "6000", intervalSeconds: 1800, home: { http: true } },
-    { offerId: "hourly", tickPrice: "9000", intervalSeconds: 3600, home: { http: true } },
+  { offerId: "hourly", tickPrice: "9000", intervalSeconds: 3600, home: { http: true } },
 ];
   assert.equal(cheapestHttpHomeOffer(mixed).offerId, "hourly");
   assert.equal(cheapestHttpHomeOffer([...mixed].reverse()).offerId, "hourly");
