@@ -44,6 +44,16 @@ test('checkHostOffer refuses an offer whose tick is not one hour', async () => {
   assert.deepEqual(await checkHostOffer(URL_A, answer(offerToJson(offerOf(URL_A)))), offerOf(URL_A));
 });
 
+test('checkHostOffer refuses a home offer without the charter-home image', async () => {
+  const home = { diskGiB: 10, retentionDays: 30, slots: 2 };
+  assert.deepEqual(
+    await checkHostOffer(URL_A, answer(offerToJson(offerOf(URL_A, { home })))),
+    { refused: 'home_image' },
+  );
+  const withImage = offerOf(URL_A, { home, images: ['charter-job-fetch', 'charter-home'] });
+  assert.deepEqual(await checkHostOffer(URL_A, answer(offerToJson(withImage))), withImage);
+});
+
 test('listedOffers: listed hosts only, refetched at most every 60 s; a failing host keeps its offer 10 minutes, then is hidden until it answers', async () => {
   const reg = new HostRegistry(join(mkdtempSync(join(tmpdir(), 'hostoffers-')), 'hosts.json'));
   const clock = { t: 1_000_000 };
