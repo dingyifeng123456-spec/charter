@@ -517,6 +517,18 @@ function addressCommand(rest: string[], env: Env, d: CliDeps): number {
   return 0;
 }
 
+/** A repeated flag silently takes the last value in parseArgs: refuse it by name instead. */
+function refuseRepeatedFlags(rest: string[]): void {
+  const seen = new Set<string>();
+  for (const arg of rest) {
+    if (arg === '--') break;
+    const match = /^--([A-Za-z0-9-]+)(?:=|$)/.exec(arg);
+    if (!match) continue;
+    if (seen.has(match[1]!)) throw new UsageError(`--${match[1]} given more than once`);
+    seen.add(match[1]!);
+  }
+}
+
 /** Anything the TOON payer took: refused by name, before a command runs. */
 function goneUse(argv: string[], env: Env): string | undefined {
   if (argv[0] === 'payer') return 'charter payer is gone: rent and renew pay the door from CHARTER_KEY_FILE';
@@ -535,6 +547,7 @@ export async function runCli(argv: string[], env: Env, deps: Partial<CliDeps> = 
     return 2;
   }
   try {
+    refuseRepeatedFlags(rest);
     if (cmd === 'offers') return await offersCommand(rest, env, d);
     if (cmd === 'rent') return await rentCommand(rest, env, d);
     if (cmd === 'renew') return await renewCommand(rest, env, d);
