@@ -42,6 +42,12 @@ function isIntervalSeconds(v: unknown): v is number {
   return isPositiveInt(v) && v <= MAX_INTERVAL_SECONDS;
 }
 
+/** An offer id token: how renters address the offer, so no spaces, slashes, or controls. */
+const OFFER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+/** An image token: name segments, an optional :tag, an optional @sha256: digest. */
+const IMAGE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,191}(:[A-Za-z0-9._-]{1,64})?(@sha256:[0-9a-f]{64})?$/;
+
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }
@@ -59,7 +65,7 @@ export function offerFromJson(text: string): Offer | null {
   } catch {
     return null;
   }
-  if (typeof c.id !== 'string' || !c.id) return null;
+  if (typeof c.id !== 'string' || !OFFER_ID_RE.test(c.id)) return null;
   if (typeof c.hostId !== 'string' || !/^[0-9a-f]{64}$/.test(c.hostId)) return null;
   if (!isHttpUrl(c.url)) return null;
   if (typeof c.payTo !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(c.payTo)) return null;
@@ -74,7 +80,7 @@ export function offerFromJson(text: string): Offer | null {
   if (!isPositiveInt(c.cpu) || !isPositiveInt(c.memoryMiB) || !isIntervalSeconds(c.intervalSeconds) || !isPositiveInt(c.firstTickGraceSeconds)) {
     return null;
   }
-  if (!isStringArray(c.images)) return null;
+  if (!isStringArray(c.images) || !c.images.every((image) => IMAGE_RE.test(image))) return null;
   if (typeof c.hiddenHost !== 'boolean' || typeof c.hiddenEgress !== 'boolean') return null;
 
   let home: Offer['home'];
