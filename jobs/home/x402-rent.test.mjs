@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, BASE_USDC, DEFAULT_MAX_TICK, onlyDoorExact, renewLoop } from './x402-rent.mjs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BASE, BASE_USDC, DEFAULT_MAX_TICK, main, onlyDoorExact, renewLoop } from './x402-rent.mjs';
 
 const LEASE = 'a'.repeat(32);
 const HOUR = 3_600_000;
@@ -34,6 +37,15 @@ function world({ paidIntervals = 1, state = 'running', minutesLeft = 60, payAnsw
   };
   return w;
 }
+
+test('list does not make a key when no key file exists', async () => {
+  const keyFile = join(mkdtempSync(join(tmpdir(), 'charter-x402-')), 'key');
+  await assert.rejects(
+    main(['list', '--category', 'data', '--lease', LEASE], { CHARTER_X402_KEY_FILE: keyFile, CHARTER_DOOR_URL: 'https://door.example' }),
+    /no key/,
+  );
+  assert.equal(existsSync(keyFile), false);
+});
 
 test('renew waits for half an interval before the paid time ends, then pays the next index each hour', async () => {
   const w = world({ paidIntervals: 1, minutesLeft: 60 });
