@@ -148,11 +148,14 @@ test('a waiting allowance does not block a fresh link; an approved one does, wit
     const owner = await made(s);
     assert.notEqual(owner.allowanceId, squat.allowanceId);
     assert.ok(s.allowances.tokenOk(owner.allowanceId, owner.ownerToken));
-    // Approval is the claim: the other waiting link expires and can no longer be approved.
+    // Approval is not activation: the other waiting link stays usable if activation fails,
     assert.equal((await s.call('POST', `/v1/allowances/${owner.allowanceId}/permission`, permission())).status, 200);
-    assert.equal(s.allowances.get(squat.allowanceId)!.state, 'expired');
+    assert.equal(s.allowances.get(squat.allowanceId)!.state, 'waiting');
     const late = await s.call('POST', `/v1/allowances/${squat.allowanceId}/permission`, permission({ salt: '0x02' }));
     assert.equal(late.status, 409);
+    // Activation is the claim: the other waiting link expires then.
+    assert.equal((await s.bill('POST', `/v1/biller/allowances/${owner.allowanceId}`, { state: 'active' })).status, 200);
+    assert.equal(s.allowances.get(squat.allowanceId)!.state, 'expired');
     // Now issuing refuses, and never names the approved allowance.
     const r = await s.create();
     assert.equal(r.status, 409);
