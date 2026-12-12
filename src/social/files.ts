@@ -72,8 +72,15 @@ export function loadConfigFiles(dir: string): ConfigFiles {
   const factsMd = read(dir, 'facts.md') ?? '';
 
   const rulesText = read(dir, 'rules.json');
-  const rulesRaw = rulesText === undefined ? undefined : (JSON.parse(rulesText) as { banned?: unknown });
-  const fromFile = Array.isArray(rulesRaw?.banned) ? rulesRaw.banned.filter((w): w is string => typeof w === 'string') : undefined;
+  const rulesRaw = rulesText === undefined ? undefined : (JSON.parse(rulesText) as unknown);
+  if (rulesRaw !== undefined && (!rulesRaw || typeof rulesRaw !== 'object' || Array.isArray(rulesRaw))) {
+    throw new Error('rules.json must be an object with a banned array of words');
+  }
+  const bannedRaw = (rulesRaw as { banned?: unknown } | undefined)?.banned;
+  if (bannedRaw !== undefined && (!Array.isArray(bannedRaw) || bannedRaw.some((w) => typeof w !== 'string'))) {
+    throw new Error('rules.json must be an object with a banned array of words');
+  }
+  const fromFile = bannedRaw as string[] | undefined;
   const banned = [...new Set([...DEFAULT_BANNED, ...(fromFile ?? []), 'toon'].map((w) => w.trim().toLowerCase()).filter(Boolean))];
 
   const optText = read(dir, 'optins.json');
