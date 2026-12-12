@@ -267,3 +267,13 @@ test('homeIdOfWebName: any other name is no home', () => {
     assert.equal(homeIdOfWebName(host, 'homes.example.net'), undefined, String(host));
   }
 });
+test('removeVolume and detachDisk surface failures, but already-gone counts as removed', async () => {
+  const badVolume = fake(() => ({ code: 1, stdout: '', stderr: 'volume is in use' }));
+  await assert.rejects(removeVolume(badVolume.exec, 'vol'), (e: unknown) => e instanceof HomeError && e.code === 'volume_failed');
+  const goneVolume = fake(() => ({ code: 1, stdout: '', stderr: 'Error: No such volume: vol' }));
+  await removeVolume(goneVolume.exec, 'vol');
+  const badDetach = fake(() => ({ code: 1, stdout: '', stderr: 'device busy' }));
+  await assert.rejects(detachDisk(badDetach.exec, '/dev/loop0'), (e: unknown) => e instanceof HomeError && e.code === 'detach_failed');
+  const goneDetach = fake(() => ({ code: 1, stdout: '', stderr: 'losetup: /dev/loop0: No such device' }));
+  await detachDisk(goneDetach.exec, '/dev/loop0');
+});
