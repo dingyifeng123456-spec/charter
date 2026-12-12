@@ -80,7 +80,14 @@ function numbersIn(text: string): string[] {
  */
 export function bannedWordRe(word: string): RegExp {
   const letters = Array.from(word.toLowerCase().trim()).filter((c) => /\S/.test(c));
-  return new RegExp('(?<![a-z0-9])' + letters.map(escapeRe).join('[^a-z0-9]*') + '(?:s|es|d|ed|ing)?(?![a-z0-9])');
+  const stem = (ls: string[]): string => ls.map(escapeRe).join('[^a-z0-9]*');
+  const plain = letters.join('');
+  const forms = [`${stem(letters)}(?:s|es|d|ed|ing|er|ers|est|ly)?`];
+  // Stem-changed inflections: escaping (escape), parties/partied (party), stopping (stop).
+  if (/[^aeiou]e$/.test(plain)) forms.push(`${stem(letters.slice(0, -1))}ing`);
+  if (/[^aeiou]y$/.test(plain)) forms.push(`${stem([...letters.slice(0, -1), 'i'])}(?:es|ed|er|est|ly)`);
+  if (/[^aeiou][aeiou][^aeiouwxy]$/.test(plain)) forms.push(`${stem([...letters, letters[letters.length - 1]!])}(?:ing|ed|er|est)`);
+  return new RegExp('(?<![a-z0-9])(?:' + forms.join('|') + ')(?![a-z0-9])');
 }
 
 /** Deterministic gate: returns the reasons a text may not be published. Empty means pass. */
