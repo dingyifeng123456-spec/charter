@@ -378,7 +378,7 @@ async function showRecent(host: HTMLElement, token: number): Promise<void> {
   for (const r of rows) {
     const tr = el('tr');
     tr.append(el('td', 'num', ago(r.createdAt, now)));
-    tr.append(el('td', 'mono', `${r.id}…`, r.state ? ` ` : '', r.state ? chip(STATE_LABEL[r.state], r.state === 'done' ? 'gold' : '') : ''));
+    tr.append(el('td', 'mono', `${r.id}…`, r.state ? ` ` : '', r.state ? chip((Object.hasOwn(STATE_LABEL, r.state) ? STATE_LABEL[r.state] : undefined), r.state === 'done' ? 'gold' : '') : ''));
     tr.append(el('td', 'num', String(r.ticks)));
     tr.append(el('td', 'mono', r.payer ? link(shortHex(r.payer, 6, 4), `https://basescan.org/address/${r.payer}`) : ''));
     const l = landingLink(r.landing);
@@ -822,7 +822,7 @@ function render(p: LeasePage): void {
   const lease = p.t.lease;
   const now = Date.now();
   if (lease) {
-    ui.state.textContent = STATE_LABEL[lease.state];
+    ui.state.textContent = (Object.hasOwn(STATE_LABEL, lease.state) ? STATE_LABEL[lease.state] : undefined);
     ui.state.className = lease.state === 'done' ? 'value ok' : 'value';
     ui.stateChip.hidden = false;
     ui.stateChip.textContent = lease.state === 'running' ? 'live' : lease.state === 'done' ? 'paid · done' : lease.state === 'closed' ? 'closed' : 'opening';
@@ -865,7 +865,7 @@ function render(p: LeasePage): void {
   ui.legendRight.textContent = next;
   ui.throughSub.textContent = lease && lease.state === 'awaiting_first_tick' && next ? next : ui.throughSub.textContent;
 
-  const closed = lease?.state === 'closed' ? (lease.closedReason ? CLOSE_REASON[lease.closedReason] : undefined) ?? 'The lease closed.' : '';
+  const closed = lease?.state === 'closed' ? (lease.closedReason ? (Object.hasOwn(CLOSE_REASON, lease.closedReason) ? CLOSE_REASON[lease.closedReason] : undefined) : undefined) ?? 'The lease closed.' : '';
   const needsWallet = !dev && !wallet && !!lease && !isFinal(lease);
   setRegion(ui.msg, `${p.t.halt?.message}|${p.t.halt?.retry}|${p.notice}|${closed}|${needsWallet}|${lease?.state}`, () => {
     const out: Child[] = [];
