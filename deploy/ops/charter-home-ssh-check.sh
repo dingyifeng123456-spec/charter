@@ -61,9 +61,9 @@ learn() {
         | if ($home | not) then "nothome"
           else ($l.homeId // $l.id // "") as $h
             | ($l.access.ssh.host // "") as $host
-            | if $host == "" then "noaddr \($h)"
+            | ($l.access.ssh.port // 22) as $port        | if ($h | test("^[A-Za-z0-9][A-Za-z0-9_-]*$") | not) then "retry"          elif $host == "" then "noaddr \($h)"
               elif ($host | endswith(".anyone")) then "onion \($h)"
-              else "home \($h) \($host) \($l.access.ssh.port // 22)" end
+              elif ($host | test("^[A-Za-z0-9]([A-Za-z0-9.:_-]*[A-Za-z0-9])?$") | not) or ($port | type) != "number" or $port < 1 or $port > 65535 or $port != ($port | floor) then "noaddr \($h)" else "home \($h) \($host) \($port)" end
           end
       end' 2>/dev/null) || return 1
   [ "$line" = retry ] && return 1
@@ -72,6 +72,11 @@ learn() {
   echo "$line" > "$STATE/home-ssh-$id.cache"
 }
 
+# Cached fields are revalidated before use: an older or tampered cache line must not name
+# state files or reach nc as an option spelling.
+valid_home_id() { case "$1" in ''|*[!A-Za-z0-9_-]*|-*|_*) return 1 ;; *) return 0 ;; esac; }
+valid_host() { case "$1" in ''|*[!A-Za-z0-9.:_-]*|-*|.*|*-|*.) return 1 ;; *) return 0 ;; esac; }
+valid_port() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 1 ] && [ "$1" -le 65535 ]; }
 probe() { # probe <host> <port>
   local banner
   banner=$(timeout 30 nc -N -w 20 "$1" "$2" </dev/null 2>/dev/null | head -c 64)
@@ -107,6 +112,9 @@ for id in $live; do
     home) ;;
     *) continue ;;
   esac
+  if ! valid_home_id "$hid" || ! valid_host "$host" || ! valid_port "$port"; then
+    echo "skip $id: cached home address is not valid"; continue
+  fi
   key="home-ssh-$hid"; title="Charter home $hid SSH"
   if probe "$host" "$port"; then
     echo "ok $hid $host:$port"
@@ -124,7 +132,7 @@ for c in "$STATE"/home-ssh-*.cache "$STATE"/home-ssh-*.hid; do
   id="${c##*/home-ssh-}"; id="${id%.*}"
   [ -n "${seen[$id]:-}" ] && continue
   case "$c" in *.hid) read -r hid < "$c" ;; *) read -r _ hid _ < "$c" ;; esac
-  [ -n "${hid:-}" ] && rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
+  valid_home_id "${hid:-}" && rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
   rm -f "$STATE/home-ssh-$id.cache" "$STATE/home-ssh-$id.hid" "$STATE/home-ssh-$id.miss"
 done
 exit 0
