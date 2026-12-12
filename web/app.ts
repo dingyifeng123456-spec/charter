@@ -822,7 +822,7 @@ function render(p: LeasePage): void {
   const lease = p.t.lease;
   const now = Date.now();
   if (lease) {
-    ui.state.textContent = (Object.hasOwn(STATE_LABEL, lease.state) ? STATE_LABEL[lease.state] : undefined);
+    ui.state.textContent = (Object.hasOwn(STATE_LABEL, lease.state) ? STATE_LABEL[lease.state] : lease.state);
     ui.state.className = lease.state === 'done' ? 'value ok' : 'value';
     ui.stateChip.hidden = false;
     ui.stateChip.textContent = lease.state === 'running' ? 'live' : lease.state === 'done' ? 'paid · done' : lease.state === 'closed' ? 'closed' : 'opening';
