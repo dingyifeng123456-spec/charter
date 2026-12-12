@@ -42,7 +42,7 @@ function isSshKeyBlob(type: string, b64: string): boolean {
     'ecdsa-sha2-nistp384': { curve: 'nistp384', point: 97 },
     'ecdsa-sha2-nistp521': { curve: 'nistp521', point: 133 },
   };
-  const ecdsa = ECDSA[type];
+  const ecdsa = (Object.hasOwn(ECDSA, type) ? ECDSA[type] : undefined);
   if (!ecdsa) return false;
   return fields.length === 3 && text.decode(fields[1]) === ecdsa.curve
     && fields[2].length === ecdsa.point && fields[2][0] === 0x04;
