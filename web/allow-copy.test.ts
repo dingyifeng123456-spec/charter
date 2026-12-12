@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BEFORE_YOU_START, clampAllowance, errorWords, formatUsdc, hoursFor, stateWords, stopWords } from './allow-copy.js';
+import { BEFORE_YOU_START, clampAllowance, errorWords, formatUsdc, hoursFor, showIfMoved, stateWords, stopWords } from './allow-copy.js';
 
 test('formatUsdc is exact decimal, no dollar sign', () => {
   assert.equal(formatUsdc(5208000n), '5.208');
@@ -56,4 +56,22 @@ test('the page passes a start an hour back and gates its cancel words', () => {
 test('no copy has an em dash', () => {
   const all = [BEFORE_YOU_START, stopWords(false), stopWords(true), ...['waiting', 'approved', 'active', 'short', 'spent_for_period', 'stopping', 'refused', 'ended', 'expired'].map((s) => stateWords(s)), ...['not_waiting', 'permission_in_use', 'not_found', 'x'].map((e) => errorWords(e))];
   for (const s of all) assert.ok(!s.includes(String.fromCharCode(0x2014)) && !s.includes(String.fromCharCode(0x2013)), s);
+});
+
+test('showIfMoved shows a landed approval instead of asking again, and only then', async () => {
+  const shown: string[] = [];
+  const show = (v: { state: string }) => shown.push(v.state);
+  // The approval landed but its answer was lost: the re-read state is shown, no re-signing.
+  assert.equal(await showIfMoved(async () => ({ state: 'approved' }), show), true);
+  assert.deepEqual(shown, ['approved']);
+  // Still waiting: nothing shown, the caller reports the error and offers a retry.
+  assert.equal(await showIfMoved(async () => ({ state: 'waiting' }), show), false);
+  // The re-read itself failed: same, never claim the approval landed.
+  assert.equal(
+    await showIfMoved(async () => {
+      throw new Error('offline');
+    }, show),
+    false,
+  );
+  assert.deepEqual(shown, ['approved']);
 });
