@@ -159,14 +159,20 @@ if first and not (os.environ["USAGE_SHOW_ALL"] == "1" and not alert):
 if alert:
     tmp = state_file + ".tmp"
     json.dump({k: sorted(v) for k, v in S.items()}, open(tmp, "w"))
-    os.replace(tmp, state_file)
+    # The shell commits this tmp state only after every alert is delivered.
 open(os.environ["USAGE_OUT"], "w").write("\0".join(out))
 EOF
 
-[ -s "$out" ] || { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) usage: nothing new"; exit 0; }
+[ -s "$out" ] || { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) usage: nothing new"; [ "$alert" = 1 ] && [ -f "$STATE/usage-seen.json.tmp" ] && mv "$STATE/usage-seen.json.tmp" "$STATE/usage-seen.json"; exit 0; }
+failed=0
 while IFS= read -r -d '' m || [ -n "$m" ]; do
   [ -z "$m" ] && continue
   title="${m%%$'\n'*}"; detail=""; [ "$m" != "$title" ] && detail="${m#*$'\n'}"
-  if [ "$alert" = 1 ]; then "$here/charter-alert.sh" usage event "$title" "$detail"; else printf '%s\n%s\n---\n' "$title" "$detail"; fi
+  if [ "$alert" = 1 ]; then "$here/charter-alert.sh" usage event "$title" "$detail" || failed=1; else printf '%s\n%s\n---\n' "$title" "$detail"; fi
 done < "$out"
+if [ "$failed" = 1 ]; then
+  echo "usage-check: alert delivery failed; events stay unseen and retry next run" >&2
+  exit 1
+fi
+[ "$alert" = 1 ] && [ -f "$STATE/usage-seen.json.tmp" ] && mv "$STATE/usage-seen.json.tmp" "$STATE/usage-seen.json"
 exit 0
