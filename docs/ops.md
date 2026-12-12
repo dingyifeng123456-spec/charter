@@ -668,7 +668,8 @@ Keep at least 1 USDC idle in that wallet: a host-channel top-up must not drain i
 `charter-usage-check.sh` (in the 5 minute check) sends Drew one Telegram message per event, never a
 reminder: a new lease from a wallet not in `FIRST_PARTY_PAYERS` (`/etc/charter-ops/env`), such a lease
 paying its second hour (a one-tick probe never does, so this is the signal of a real renter), a new grant
-pitch, and the judge's decision on it. The open message (👀) never says "renter": paying x402 crawlers open
+pitch, the judge's decision on it, and a new listing in the resident directory (🏘️, from `residents.json`; it
+says whether the listing's wallet is in `FIRST_PARTY_PAYERS`, and relisting from the same wallet sends nothing). The open message (👀) never says "renter": paying x402 crawlers open
 one-hour leases, and it notes when a wallet's earlier leases each paid one hour. Wallets in `PROBE_PAYERS`
 (known crawlers) get no open message; their second hour (🟢) is still sent. A lease paid by the door's
 allowance biller (`CHARTER_ALLOW_ADDRESS` in `/etc/charter-ops/env`) is judged by the account that approved

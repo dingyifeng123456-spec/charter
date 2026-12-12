@@ -9,6 +9,9 @@
 #   - such a lease paying its second hour: the renter came back, which a one-tick probe never does (sent for
 #     every outside wallet, PROBE_PAYERS included)
 #   - a new grant pitch, and the judge's decision on it
+#   - a new listing in the resident directory (residents.json), marked "yours" when its wallet is first party;
+#     listing again from the same wallet keeps its listedAt and sends nothing. The first run that knows about
+#     residents records the listings already there and sends nothing for them.
 # A lease paid by the door's allowance biller (CHARTER_ALLOW_ADDRESS) is judged by the account that approved
 # the allowance, read from allowances.jsonl: the biller pays every allowance hour, so its own address says
 # nothing about who rents. A biller lease with no such account is left out.
@@ -85,10 +88,13 @@ if biller:
         if hit: by_allowance[l["leaseId"]] = True
 
 first = not os.path.exists(state_file)
-seen = {"leases": [], "renewed": [], "pitches": [], "decided": []}
+seen = {"leases": [], "renewed": [], "pitches": [], "decided": [], "residents": []}
+residents_known = False
 if not first:
     try:
-        seen.update(json.load(open(state_file)))
+        loaded = json.load(open(state_file))
+        residents_known = "residents" in loaded
+        seen.update(loaded)
     except Exception:
         pass
 S = {k: set(v) for k, v in seen.items()}
@@ -130,6 +136,23 @@ for gid, g in sorted(grants.items(), key=lambda kv: kv[1].get("createdAt", 0)):
         verdict = "❌ declined" if g.get("state") == "declined" else "✅ approved"
         lines = [f"{verdict}: grant pitch from \"{name}\"", str(g.get("summary") or "")[:200], str(g.get("reason") or "")[:280]]
         out.append("\n".join(x for x in lines if x))
+
+try:
+    listings = json.load(open(os.path.join(data, "residents.json")))
+except FileNotFoundError:
+    listings = []
+except Exception as e:
+    print(f"usage-check: cannot read residents.json: {e}", file=sys.stderr); listings = []
+for r in sorted(listings, key=lambda r: r.get("listedAt", 0)):
+    key = f"{r.get('homeId')}:{r.get('listedAt')}"
+    if key in S["residents"]:
+        continue
+    S["residents"].add(key)
+    if not residents_known and not first:
+        continue  # the first run with this check only records the listings already there
+    w = str(r.get("wallet") or "").lower()
+    who = "yours (first-party wallet)" if w in mine else "NOT a first-party wallet"
+    out.append(f"🏘️ Charter: new resident listed ({r.get('category', '?')})\n{r.get('web', '?')}\nwallet {short(w)}, {who}")
 
 if first and not (os.environ["USAGE_SHOW_ALL"] == "1" and not alert):
     out = []  # the first run only records what is already there
