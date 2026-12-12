@@ -60,6 +60,12 @@ check_state() { # check_state <label> <key> <want>
 
 # No channel configured: the .alerted stamp is still written (log-only behaviour).
 check_stamp "no channel: first fail still stamps .alerted" j present
+# A named but unusable Telegram channel is a failed send, not log-only mode:
+# no stamp, so the next check retries.
+TELEGRAM_CHAT_ID=123 a tghalf fail T down; check_stamp "telegram chat id without a token file: no stamp" tghalf missing
+TELEGRAM_BOT_TOKEN_FILE="$T/no-such-token" TELEGRAM_CHAT_ID=123 a tgmissing fail T down; check_stamp "telegram token file missing: no stamp" tgmissing missing
+: > "$T/empty-token"
+TELEGRAM_BOT_TOKEN_FILE="$T/empty-token" TELEGRAM_CHAT_ID=123 a tgempty fail T down; check_stamp "telegram token file empty: no stamp" tgempty missing
 
 # First fail while the channel fails: no stamp, so the next check retries.
 echo 1 > "$T/ntfy.fail_n"
