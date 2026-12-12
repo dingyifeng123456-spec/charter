@@ -618,6 +618,19 @@ export function settleReasonOfAnswer(header: string | null): string | undefined 
   }
 }
 
+/** A host tick answer, validated: anything else is a bad host answer (502), never trusted. */
+export function asTick(body: unknown): TickResult {
+  const t = body as Partial<TickResult> | null;
+  if (
+    !t || typeof t !== 'object' ||
+    !Number.isSafeInteger(t.paidIntervals) || (t.paidIntervals as number) < 0 ||
+    typeof t.duplicate !== 'boolean' ||
+    (t.paidThrough !== undefined &&
+      (typeof t.paidThrough !== 'number' || !Number.isFinite(t.paidThrough) || t.paidThrough <= 0))
+  ) throw new HostError(502, 'bad_tick_answer');
+  return t as TickResult;
+}
+
 function hostErrorOf(a: Answer): HostError {
   const e = (a.body as { error?: unknown } | null)?.error;
   return new HostError(a.status, typeof e === 'string' ? e : (a.reason ?? 'unknown'));
@@ -734,7 +747,7 @@ export function httpHostApi(
         }
         await settle();
         if (!ok(a)) throw hostErrorOf(a);
-        return a.body as TickResult;
+        return asTick(a.body);
       }, now);
     },
     // Free and unqueued: `priority` has nothing to jump. A deadline still bounds the read.
