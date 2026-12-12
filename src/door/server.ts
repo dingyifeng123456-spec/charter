@@ -714,7 +714,8 @@ export function doorApp(deps: DoorDeps): express.Express {
       // Approval is the claim: if another allowance for this home was approved first, this link lost.
       if (allowances.claimedForHome(a.homeId)) return void res.status(409).json({ error: 'already_live' });
       const approved = allowances.update(id, { state: 'approved', signed: v.signed, account: v.signed.permission.account });
-      allowances.expireWaitingForHome(a.homeId, id);
+      // Other waiting links stay usable until this allowance is active: activation can still
+      // fail, and claimedForHome refuses a second approval while this one is approved.
       res.json(allowancePageView(approved, spender));
     });
     app.post('/v1/allowances/:id/stop', (req, res) => {
@@ -758,7 +759,10 @@ export function doorApp(deps: DoorDeps): express.Express {
           else return void res.status(400).json({ error: `bad field ${k}` });
         }
         try {
-          res.json(billerView(allowances.update(id, patch)));
+          const updated = allowances.update(id, patch);
+      // Activation is the claim that ends the other waiting links for this home.
+      if (updated.state === 'active') allowances.expireWaitingForHome(updated.homeId, id);
+      res.json(billerView(updated));
         } catch (e) {
           if (e instanceof AllowanceBadMove) return void res.status(409).json({ error: 'bad_move' });
           throw e;
