@@ -1025,3 +1025,9 @@ test('web domain: homeAccess carries the home\'s https address', async () => {
     http: { url: `https://h${HOME_ID}.${WEB_DOMAIN}`, port: 8080 },
   });
 });
+test('stop surfaces a failed docker rm as stop_failed, but an already-gone container is stopped', async () => {
+  const bad = dockerRunner({ exec: fake(() => ({ code: 1, stderr: 'Error: removal failed' })).exec, outRoot: await outRoot(), allow: [] });
+  await assert.rejects(bad.stop('l1'), (e: unknown) => e instanceof RunnerError && e.code === 'stop_failed');
+  const gone = dockerRunner({ exec: fake(() => ({ code: 1, stderr: 'Error: No such container: charter-l1' })).exec, outRoot: await outRoot(), allow: [] });
+  await gone.stop('l1');
+});
