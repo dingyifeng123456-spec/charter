@@ -304,7 +304,7 @@ ${key}
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
     if (String(url).endsWith('/v1/door')) return json(200, { payTo: PAYEE, network: BASE });
-    sent.push(JSON.parse(init.body));
+    if (String(url).endsWith('/v1/rent')) sent.push(JSON.parse(init.body));
     return json(200, { leaseId: LEASE, paidThrough: 1_000_000_000_000 });
   };
   try {
