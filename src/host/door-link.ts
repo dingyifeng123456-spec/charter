@@ -57,6 +57,47 @@ export function doorWatch(o: { doorUrl: string; fetch?: typeof fetch; timeoutMs?
  * until the door answers 202. `register()` tries at once (on boot, and when the offer changes), replacing a
  * retry that was waiting; it resolves true on a 202.
  */
+const REFUSAL_READ_MAX = 4096;
+
+/**
+ * The door's refusal detail for the log: ` (bad_offer: <reason>)` when the answer body is the
+ * door's JSON refusal, '' otherwise. The body is remote input, so only a bounded prefix is
+ * read and each field is truncated and stripped of non-printable characters before logging.
+ */
+async function refusalDetail(res: Response): Promise<string> {
+  try {
+    const reader = res.body?.getReader();
+    if (!reader) return '';
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (total < REFUSAL_READ_MAX) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+    }
+    await reader.cancel().catch(() => {});
+    const bytes = new Uint8Array(Math.min(total, REFUSAL_READ_MAX));
+    let offset = 0;
+    for (const chunk of chunks) {
+      const part = chunk.subarray(0, bytes.length - offset);
+      bytes.set(part, offset);
+      offset += part.length;
+      if (offset >= bytes.length) break;
+    }
+    const body = JSON.parse(new TextDecoder().decode(bytes)) as { error?: unknown; reason?: unknown };
+    const clean = (v: unknown): string =>
+      typeof v === 'string' ? [...v].map((c) => (c >= ' ' && c <= '~' ? c : ' ')).join('').trim().slice(0, 160) : '';
+    const error = clean(body.error);
+    const reason = clean(body.reason);
+    if (error && reason) return ' (' + error + ': ' + reason + ')';
+    if (error) return ' (' + error + ')';
+    return reason ? ' (' + reason + ')' : '';
+  } catch {
+    return '';
+  }
+}
+
 export function hostRegistrar(o: {
   doorUrl: string;
   hostUrl: string;
