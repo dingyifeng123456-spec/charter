@@ -51,6 +51,8 @@ test('checkHostOffer refuses a home offer without the charter-home image', async
     { refused: 'home_image' },
   );
   const withImage = offerOf(URL_A, { home, images: ['charter-job-fetch', 'charter-home'] });
+  const withHermes = offerOf(URL_A, { home, images: ['charter-hermes'] });
+  assert.deepEqual(await checkHostOffer(URL_A, answer(offerToJson(withHermes))), withHermes);
   assert.deepEqual(await checkHostOffer(URL_A, answer(offerToJson(withImage))), withImage);
 });
 
