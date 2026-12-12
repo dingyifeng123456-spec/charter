@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, BASE_USDC, DEFAULT_MAX_TICK, main, onlyDoorExact, renewLoop } from './x402-rent.mjs';
+import { BASE, BASE_USDC, DEFAULT_MAX_TICK, onlyDoorExact, renewLoop } from './x402-rent.mjs';
 
 const LEASE = 'a'.repeat(32);
 const HOUR = 3_600_000;
