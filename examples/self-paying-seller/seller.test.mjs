@@ -268,6 +268,20 @@ test("a settlement failure never serves the answer", async () => {
   }
 });
 
+test("a ledger that cannot be written does not fail a call that already settled", async () => {
+  const logs = [];
+  const other = await createSeller({ payTo: PAY_TO, price: "$0.002", facilitatorUrl: fac.url, ledgerPath: dir, log: (line) => logs.push(line) });
+  const addr = await other.listen(0, "127.0.0.1");
+  try {
+    const out = await buy(`http://127.0.0.1:${addr.port}/v1/hello`, { account: BUYER });
+    assert.equal(out.status, 200);
+    assert.equal(out.payment?.success, true);
+      assert.ok(logs.some((line) => line.includes("ledger row lost") && line.includes("2000")), logs.join("\n"));
+} finally {
+    await other.close();
+}
+  });
+
 test("the buyer refuses a price far above the example's, and signs nothing", async () => {
   const greedy = await stubFacilitator();
   const dear = await createSeller({ payTo: PAY_TO, price: "$0.50", facilitatorUrl: greedy.url, ledgerPath: ledger, log: () => {} });
