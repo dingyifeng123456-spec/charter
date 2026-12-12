@@ -189,9 +189,17 @@ export async function createSeller({
         { request: context, responseBody, responseHeaders },
       );
       if (!settlement.success) return send(res, settlement.response);
-      const receipt = decodePaymentResponseHeader(settlement.headers["PAYMENT-RESPONSE"] ?? "");
-      await appendFile(ledgerPath, `${JSON.stringify({ at: new Date().toISOString(), amount: result.paymentRequirements.amount, tx: receipt.transaction, payer: receipt.payer })}\n`, { mode: 0o600 });
+      // The payment has settled. Bookkeeping must not fail the call the buyer
+      // already paid for: a ledger that cannot be written loses the row, logged
+      // with its amount, and the answer still leaves with settlement headers.
+      try {
+        const receipt = decodePaymentResponseHeader(settlement.headers["PAYMENT-RESPONSE"] ?? "");
+      await appendFile(ledgerPath, `${JSON.stringify({ at: new Date().toISOString(), amount: result.paymentRequirements.amount, tx: receipt.transaction, payer: receipt.payer })}
+`, { mode: 0o600 });
       log(`paid call: ${result.paymentRequirements.amount} units, tx ${receipt.transaction}`);
+      } catch (ledgerError) {
+        log(`ledger row lost for paid call: ${result.paymentRequirements.amount} units (${ledgerError?.message ?? ledgerError})`);
+      }
       return send(res, { status: 200, headers: { ...responseHeaders, ...settlement.headers }, body: responseBody });
     } catch (error) {
       if (error?.name === "SettleError") {
