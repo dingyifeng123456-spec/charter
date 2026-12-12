@@ -72,7 +72,7 @@ test('hostRegistrar logs the door refusal reason, bounded, when register is refu
   });
   assert.equal(await r.register(), false);
   r.stop();
-  assert.deepEqual(logs, [`register with ${DOOR_URL} answered 400 (bad_offer: openPrice must be a positive amount)`]);
+  assert.deepEqual(logs, [`register with ${DOOR_URL} answered 400 (bad_offer: openPrice must be a positive amount); trying again in 60s`]);
 
   const longLogs: string[] = [];
   const long = hostRegistrar({
@@ -98,7 +98,7 @@ test('hostRegistrar logs the door refusal reason, bounded, when register is refu
   });
   assert.equal(await plain.register(), false);
   plain.stop();
-  assert.deepEqual(plainLogs, [`register with ${DOOR_URL} answered 500`]);
+  assert.deepEqual(plainLogs, [`register with ${DOOR_URL} answered 500; trying again in 60s`]);
 });
 
 test('doorWatch and hostRegistrar attach a default AbortSignal to outbound fetches', async () => {
