@@ -19,6 +19,17 @@ const rej = (text: string, reason: string, o: Partial<typeof ctx & { replyToHand
   assert.ok(r.some((x) => x.includes(reason)), `${JSON.stringify(text)} expected "${reason}", got ${JSON.stringify(r)}`);
 };
 
+test('rejects a banned word in a stem-changed inflection', () => {
+  const banned = { rules: { banned: ['escape', 'party', 'stop', 'guarantee', 'token'] } };
+  rej('escaping the sandbox', 'banned word "escape"', banned);
+  rej('two parties tonight', 'banned word "party"', banned);
+  rej('we partied late', 'banned word "party"', banned);
+  rej('stopping now', 'banned word "stop"', banned);
+  rej('it stopped', 'banned word "stop"', banned);
+  rej('the guaranteer signed', 'banned word "guarantee"', banned);
+  assert.deepEqual(run('escapement and tokenize stay clean', banned), []);
+});
+
 test('passes a clean post', () => {
   assert.deepEqual(run('A home costs 0.007 USDC per hour.'), []);
   assert.deepEqual(run('line one\nline two'), []);
