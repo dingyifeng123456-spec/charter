@@ -122,6 +122,7 @@ export function hostRegistrar(o: {
     cancel?.();
     cancel = undefined;
     let status = 0;
+    let detail = '';
     try {
       const res = await f(`${o.doorUrl}/v1/hosts`, {
         method: 'POST',
@@ -130,12 +131,13 @@ export function hostRegistrar(o: {
         signal: AbortSignal.timeout(timeoutMs),
       });
       status = res.status;
-      await res.body?.cancel().catch(() => undefined);
+      if (status === 202) await res.body?.cancel().catch(() => undefined);
+      else detail = await refusalDetail(res);
     } catch (e) {
       o.log(`register with ${o.doorUrl} failed: ${String(e instanceof Error ? e.message : e).slice(0, 160)}`);
     }
     if (status === 202) return true;
-    if (status !== 0) o.log(`register with ${o.doorUrl} answered ${status}; trying again in ${REGISTER_RETRY_MS / 1000} s`);
+    if (status !== 0) o.log(`register with ${o.doorUrl} answered ${status}${detail}; trying again in ${REGISTER_RETRY_MS / 1000} s`);
     if (!stopped) cancel = schedule(() => void register(), REGISTER_RETRY_MS);
     return false;
   };
