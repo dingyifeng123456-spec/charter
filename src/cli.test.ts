@@ -512,3 +512,17 @@ test('status says when the door stopped the lease, though the host still runs it
   assert.equal(json.code, 0, json.err);
   assert.equal(JSON.parse(json.out).stopped, true);
 });
+test('a repeated flag is refused by name instead of taking the last value', async () => {
+  const r = await cli(['offers', '--door', 'https://a.example', '--door', 'https://b.example']);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--door given more than once/);
+  const eq = await cli(['offers', '--door=https://a.example', '--door', 'https://b.example']);
+  assert.equal(eq.code, 2);
+  assert.match(eq.err, /--door given more than once/);
+});
+
+test('a repeated boolean flag is refused too', async () => {
+  const r = await cli(['offers', '--json', '--json']);
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--json given more than once/);
+});
