@@ -44,7 +44,7 @@ function add(t: Timeline, at: number, text: string, href?: string): void {
 export function observe(t: Timeline, lease: Lease, now: number, tickPrice?: string): void {
   const prev = t.seen;
   // Behind what was seen: nothing new.
-  if (prev && (RANK[lease.state] < RANK[prev.state] || lease.paidIntervals < prev.paidIntervals)) return;
+  if (prev && ((Object.hasOwn(RANK, lease.state) ? RANK[lease.state] : -1) < (Object.hasOwn(RANK, prev.state) ? RANK[prev.state] : -1) || lease.paidIntervals < prev.paidIntervals)) return;
 
   if (!prev) {
     if (lease.paidIntervals > 0 || lease.state === 'done') {
@@ -62,13 +62,13 @@ export function observe(t: Timeline, lease: Lease, now: number, tickPrice?: stri
       const price = tickPrice !== undefined && /^\d+$/.test(tickPrice) ? `, ${formatUsdc(BigInt(tickPrice) * BigInt(to - from))}` : '';
       add(t, now, to - from === 1 ? `Interval ${to} paid${price}.` : `Intervals ${from + 1} to ${to} paid${price}.`);
     }
-    if (RANK[prev.state] < RANK.running && lease.state === 'running') add(t, now, 'Machine started. The job is running.');
+    if ((Object.hasOwn(RANK, prev.state) ? RANK[prev.state] : -1) < RANK.running && lease.state === 'running') add(t, now, 'Machine started. The job is running.');
   }
 
-  const wasFinal = prev !== undefined && RANK[prev.state] === 3;
+  const wasFinal = prev !== undefined && (Object.hasOwn(RANK, prev.state) ? RANK[prev.state] : -1) === 3;
   if (!wasFinal && lease.state === 'done') add(t, now, 'Job finished.');
   if (!wasFinal && lease.state === 'closed') {
-    const why = lease.closedReason ? CLOSED[lease.closedReason] : undefined;
+    const why = lease.closedReason ? (Object.hasOwn(CLOSED, lease.closedReason) ? CLOSED[lease.closedReason] : undefined) : undefined;
     add(t, now, why ? `Lease closed: ${why}` : 'Lease closed.');
   }
   if (lease.landing && !prev?.landing) {
