@@ -47,6 +47,9 @@ async function setup(t) {
 const KEY = 'ssh-ed25519 AAAAvalidkey';
 const MALFORMED = [
   // [name, body, message]
+  ['home with two keys in one entry', JSON.stringify({ home: { sshKeys: [`${KEY}\n${KEY}`] } }), /home\.sshKeys must hold 1 to 8/],
+  ['home with a blank key entry', '{"home":{"sshKeys":["  "]}}', /home\.sshKeys must hold 1 to 8/],
+  ['home with a comment key entry', '{"home":{"sshKeys":["# not a key"]}}', /home\.sshKeys must hold 1 to 8/],
   ['home with no keys', '{"home":{"sshKeys":[]}}', /home\.sshKeys must hold 1 to 8/],
   ['home with no sshKeys field', '{"home":{}}', /home\.sshKeys must hold 1 to 8/],
   ['home whose sshKeys is a string', `{"home":{"sshKeys":"${KEY}"}}`, /home\.sshKeys must hold 1 to 8/],
@@ -109,6 +112,9 @@ test('lease-loop: well-formed bodies reach the CLI with the right argv', async (
 
   const home = await run(`{"home":{"sshKeys":["${KEY}"],"image":"charter-hermes"}}`);
   assert.equal(home.code, 0, `home: expected exit 0, got ${home.code} (stderr: ${home.err})`);
+  const homeTrailing = await run(JSON.stringify({ home: { sshKeys: [`${KEY}\n`] } }));
+  assert.equal(homeTrailing.code, 0, homeTrailing.err);
+  assert.match(homeTrailing.calls, /--home/);
   assert.match(home.calls, /rent --max-intervals 1 --json --home \S+\/keys\.pub --image charter-hermes/);
   assert.doesNotMatch(home.calls, /--referral/, 'no referral in the body, none forwarded');
 });
