@@ -137,7 +137,7 @@ test('the payment policy signs only exact USDC on Base to the door payee, at or 
 
 // ---- receipt and pin ----
 
-import { mkdtempSync, mkdirSync as mkdir, readFileSync as readFile, statSync, writeFileSync as writeFile } from 'node:fs';
+import { mkdirSync as mkdir, readFileSync as readFile, statSync, writeFileSync as writeFile } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
