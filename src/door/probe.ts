@@ -114,9 +114,10 @@ export function startProbes(d: {
     let offer: Offer | 'bad_offer';
     try {
       offer = await d.fetchOffer(r.url);
-    } catch {
-      offer = 'bad_offer';
-    }
+      } catch {
+        offer = 'bad_offer';
+      }
+      if (!d.registry.get(hostId)) return;
     if (offer === 'bad_offer') {
       countFirst();
       d.registry.probeResult(hostId, false, d.now());
