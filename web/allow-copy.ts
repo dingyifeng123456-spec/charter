@@ -65,3 +65,22 @@ const ERRORS: Record<string, string> = {
 export function errorWords(error: string): string {
   return ERRORS[error] ?? `Charter did not accept the approval (${error}). Nothing was charged. Try again, or ask the agent for a new link.`;
 }
+
+/**
+ * After an approval POST whose answer was lost or refused, read the allowance again: if it has
+ * left 'waiting' the approval (or another ending) already landed, so show that state instead of
+ * asking the person to sign again. Returns false when it is still waiting, or cannot be read.
+ */
+export async function showIfMoved<V extends { state: string }>(
+  read: () => Promise<V>,
+  show: (view: V) => void,
+): Promise<boolean> {
+  try {
+    const view = await read();
+    if (view.state === 'waiting') return false;
+    show(view);
+    return true;
+  } catch {
+    return false;
+  }
+}
