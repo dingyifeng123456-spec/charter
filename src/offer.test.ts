@@ -41,6 +41,20 @@ test('round trip deep-equals and the prices stay bigints', () => {
   assert.deepEqual(offerFromJson(offerToJson({ ...o, expiresAt: 0 })), { ...o, expiresAt: 0 }, 'a host offer may carry expiresAt 0');
 });
 
+test('the id and image names are tokens: no spaces, slashes in the id, or controls', () => {
+  for (const bad of ['my offer', 'a/b', 'a' + String.fromCharCode(10) + 'b', '-x', 'x'.repeat(129), '']) {
+    assert.equal(offerFromJson(json({ id: bad })), null, bad);
+  }
+  assert.equal(offerFromJson(json({ id: 'host:one' }))!.id, 'host:one');
+  for (const bad of [['alpine latest'], [''], ['a;b'], ['-alpine'], ['alpine:'], ['ghcr.io/acme/home@sha256:xyz']]) {
+    assert.equal(offerFromJson(json({ images: bad })), null, bad[0]);
+  }
+  assert.deepEqual(offerFromJson(json({ images: ['ghcr.io/acme/home:1.2', 'alpine@sha256:' + 'a'.repeat(64)] }))!.images, [
+    'ghcr.io/acme/home:1.2',
+    'alpine@sha256:' + 'a'.repeat(64),
+  ]);
+});
+
 test('the tick price must be above 0; an open or status price may be 0', () => {
   assert.equal(offerFromJson(json({ tickPrice: '0' })), null);
   assert.equal(offerFromJson(offerToJson(offer({ openPrice: 1000n, statusPrice: 100n })))!.openPrice, 1000n);
