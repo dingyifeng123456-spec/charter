@@ -35,7 +35,8 @@ export type RunnerErrorCode =
   | 'bad_output'
   | 'boot_failed'
   /** docker did not answer: nothing can be said about any container. */
-  | 'docker_unavailable';
+  | 'docker_unavailable'
+  | 'stop_failed';
 
 export class RunnerError extends Error {
   constructor(
@@ -450,7 +451,7 @@ export function dockerRunner(opts: {
     },
 
     async stop(leaseId) {
-      await docker(['rm', '-f', name(leaseId)]);
+      const r = await docker(['rm', '-f', name(leaseId)]); if (r.code !== 0 && !/no such (object|container)/i.test(r.stderr)) throw new RunnerError('stop_failed', r.stderr.trim() || `rm exit ${r.code}`);
     },
 
     async output(leaseId) {
