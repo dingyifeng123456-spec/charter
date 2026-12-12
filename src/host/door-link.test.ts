@@ -61,6 +61,46 @@ test('hostRegistrar POSTs {url} to /v1/hosts and retries every minute until a 20
   r.stop();
 });
 
+test('hostRegistrar logs the door refusal reason, bounded, when register is refused', async () => {
+  const logs: string[] = [];
+  const r = hostRegistrar({
+    doorUrl: DOOR_URL,
+    hostUrl: 'https://host.example',
+    log: (m) => logs.push(m),
+    fetch: (async () =>
+      Response.json({ error: 'bad_offer', reason: 'openPrice must be a positive amount' }, { status: 400 })) as typeof fetch,
+  });
+  assert.equal(await r.register(), false);
+  r.stop();
+  assert.deepEqual(logs, [`register with ${DOOR_URL} answered 400 (bad_offer: openPrice must be a positive amount)`]);
+
+  const longLogs: string[] = [];
+  const long = hostRegistrar({
+    doorUrl: DOOR_URL,
+    hostUrl: 'https://host.example',
+    log: (m) => longLogs.push(m),
+    fetch: (async () =>
+      Response.json({ error: 'bad_offer', reason: 'x'.repeat(500) + String.fromCharCode(10) + 'forged line' }, { status: 400 })) as typeof fetch,
+  });
+  assert.equal(await long.register(), false);
+  long.stop();
+  assert.equal(longLogs.length, 1);
+  assert.ok(longLogs[0]!.includes('(bad_offer: '));
+  assert.ok(!longLogs[0]!.includes('forged line'));
+  assert.ok(!longLogs[0]!.includes(String.fromCharCode(10)));
+
+  const plainLogs: string[] = [];
+  const plain = hostRegistrar({
+    doorUrl: DOOR_URL,
+    hostUrl: 'https://host.example',
+    log: (m) => plainLogs.push(m),
+    fetch: (async () => new Response('down', { status: 500 })) as typeof fetch,
+  });
+  assert.equal(await plain.register(), false);
+  plain.stop();
+  assert.deepEqual(plainLogs, [`register with ${DOOR_URL} answered 500`]);
+});
+
 test('doorWatch and hostRegistrar attach a default AbortSignal to outbound fetches', async () => {
   const signals: Array<AbortSignal | null | undefined> = [];
   const wDefault = doorWatch({
