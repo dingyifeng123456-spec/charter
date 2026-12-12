@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BEFORE_YOU_START, clampAllowance, errorWords, formatUsdc, hoursFor, stateWords, stopWords } from './allow-copy.js';
 
+test('prototype keys fall back instead of reading Object.prototype', () => {
+  for (const key of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+    assert.equal(typeof stateWords(key), 'string', key);
+    assert.match(stateWords(key), /does not know/, key);
+    assert.equal(typeof errorWords(key), 'string', key);
+  }
+});
+
 test('formatUsdc is exact decimal, no dollar sign', () => {
   assert.equal(formatUsdc(5208000n), '5.208');
   assert.equal(formatUsdc(168000n), '0.168');
