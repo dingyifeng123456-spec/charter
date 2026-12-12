@@ -14,6 +14,8 @@
 // lease from 2026-10-20, whose tick index is past so the probe is refused before any payment
 // when the index is wrong, and challenged with a 402 when it is right).
 import { existsSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { onlyDoorExact } from '../jobs/home/x402-rent.mjs';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ExactEvmScheme } from '@x402/evm/exact/client';
 import { decodePaymentResponseHeader, wrapFetchWithPaymentFromConfig } from '@x402/fetch';
@@ -26,6 +28,13 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const b64json = (s) => JSON.parse(Buffer.from(s, 'base64').toString('utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The only payment this script may sign: the door's exact USDC at the checked tick price. */
+export function checkedTickPolicy(door, offer) {
+  const tickPrice = offer?.tickPrice;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(door?.payTo ?? '') || !/^[0-9]+$/.test(String(tickPrice ?? '')) || BigInt(tickPrice) <= 0n) return null;
+  return onlyDoorExact(door.payTo, BigInt(tickPrice));
+}
 
 async function json(res) {
   const text = await res.text();
@@ -58,6 +67,7 @@ async function listed(payTo) {
   return mine.length ? `LISTED: ${mine.map((i) => i.resource).join(', ')}` : `not listed: the catalog has ${pagination?.total ?? items.length} entries for payee ${payTo}, none from this door`;
 }
 
+async function main() {
 const door = await json(await fetch(`${DOOR}/v1/door`));
 log(`door pays to ${door.payTo} on ${door.network}`);
 const offer = await pickOffer();
@@ -98,6 +108,8 @@ if (dryRun) {
   process.exit(0);
 }
 
+const checked = checkedTickPolicy(door, offer);
+if (!checked) { console.error('door payTo or offer tickPrice is unusable; nothing signed'); process.exit(1); }
 const keyFile = process.env.BAZAAR_KEY_FILE;
 if (!keyFile) {
   console.error('BAZAAR_KEY_FILE is not set (or pass --dry-run)');
@@ -111,7 +123,7 @@ const account = privateKeyToAccount(readFileSync(keyFile, 'utf8').trim());
 log(`paying from ${account.address}; this spends one tick, ${offer.tickPrice} micro-USDC, and nothing more`);
 
 // Exact only: one EIP-3009 authorization for the tick, no channel deposit to refund later.
-const paidFetch = wrapFetchWithPaymentFromConfig(fetch, { schemes: [{ network: 'eip155:8453', client: new ExactEvmScheme(account) }] });
+const paidFetch = wrapFetchWithPaymentFromConfig(fetch, { schemes: [{ network: 'eip155:8453', client: new ExactEvmScheme(account) }], policies: [checked] });
 
 let id;
 if (viaRent) {
@@ -175,3 +187,6 @@ if (lease?.outputParts) {
 }
 log(await listed(door.payTo));
 log('done; a catalog that lists from settled payments may take a while to show the entry: rerun with --dry-run to check');
+}}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
