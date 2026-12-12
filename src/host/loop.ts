@@ -34,6 +34,8 @@ export interface LoopDeps {
   homes?: HomeStore;
   /** Home ids whose onion conf this process has written. Created on first use. */
   published?: Set<string>;
+  /** Lease ids whose container stop failed; retried every window tick. */
+  stopRetry?: Set<string>;
   /** When a failed onion publish was last tried, per home. Created on first use. */
   publishTriedAt?: Map<string, number>;
   /**
@@ -175,9 +177,9 @@ function close(deps: LoopDeps, l: Lease, reason: NonNullable<Lease['closedReason
 
 async function stop(deps: LoopDeps, id: string): Promise<void> {
   try {
-    await deps.runner.stop(id);
+    await deps.runner.stop(id); deps.stopRetry?.delete(id);
   } catch (e) {
-    deps.log?.(`stop ${id} failed: ${String(e)}`);
+    deps.stopRetry?.add(id); deps.log?.(`stop ${id} failed; will retry: ${String(e)}`);
   }
 }
 
@@ -221,6 +223,7 @@ function watchExit(deps: LoopDeps, id: string): void {
  * against a fresh clock, right before it is decided; the write goes before the await.
  */
 export async function windowTick(deps: LoopDeps): Promise<void> {
+  for (const id of [...(deps.stopRetry ?? [])]) await stop(deps, id);
   const watched = (deps.watched ??= new Set());
   for (const { id } of deps.store.all()) {
     const l = deps.store.get(id);
