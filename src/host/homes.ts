@@ -30,7 +30,7 @@ export const HOME_PORT_LAST = 22099;
 
 export class HomeError extends Error {
   constructor(
-    readonly code: 'mkfs_failed' | 'no_disk' | 'volume_failed' | 'disk_exists' | 'attach_failed' | 'no_port',
+    readonly code: 'mkfs_failed' | 'no_disk' | 'volume_failed' | 'disk_exists' | 'attach_failed' | 'detach_failed' | 'no_port',
     message: string,
   ) {
     super(message);
@@ -165,7 +165,7 @@ export async function attachDisk(losetup: Exec, file: string): Promise<string> {
 }
 
 export async function detachDisk(losetup: Exec, device: string): Promise<void> {
-  await losetup(['-d', device], {});
+  const r = await losetup(['-d', device], {}); if (r.code !== 0 && !/no such (device|file)/i.test(r.stderr)) throw new HomeError('detach_failed', r.stderr.trim() || `losetup -d exit ${r.code}`);
 }
 
 export async function ensureVolume(docker: Exec, name: string, device: string): Promise<void> {
@@ -191,7 +191,7 @@ export async function ensureVolume(docker: Exec, name: string, device: string): 
 }
 
 export async function removeVolume(docker: Exec, name: string): Promise<void> {
-  await docker(['volume', 'rm', '-f', name], {});
+  const r = await docker(['volume', 'rm', '-f', name], {}); if (r.code !== 0 && !/no such volume/i.test(r.stderr)) throw new HomeError('volume_failed', r.stderr.trim() || `volume rm exit ${r.code}`);
 }
 
 export async function freeBytes(dir: string): Promise<number> {
