@@ -229,6 +229,24 @@ function nearlyFull(): { reg: HostRegistry; locked: Map<string, bigint> } {
   return { reg, locked };
 }
 
+test('a host dropped while its offer is fetched is not probed', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'charter-probe-')), 'hosts.json');
+  const reg = new HostRegistry(file);
+  const id = (reg.register('https://host.example', 1) as { hostId: string }).hostId;
+  const opens: string[] = [];
+  const stop = startProbes({
+    registry: reg, perDay: 10, now: () => NOW, log: () => {}, sleep: async () => undefined,
+    depositFor: () => 100_000n, locked: () => 0n, probeMaxTick: DEFAULT_PROBE_MAX_TICK,
+    fetchOffer: async () => { HostRegistry.drop(file, id, NOW); return OFFER; },
+    apiOf: () => honestHost(new Map(), id, opens),
+  });
+  try {
+    await until(() => reg.get(id) === undefined);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(opens, []);
+  } finally { stop(); }
+});
+
 test('a round probes one host at a time: two hosts at 0.90 locked do not both get the last 0.10', async () => {
   const { reg, locked } = nearlyFull();
   const a = (reg.register('https://a.example', 10) as { hostId: string }).hostId;
