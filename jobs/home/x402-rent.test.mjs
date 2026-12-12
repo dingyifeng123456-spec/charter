@@ -303,8 +303,8 @@ ${key}
   const sent = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
-    if (String(url).endsWith('/v1/door')) return json(200, { payTo: PAYEE, network: BASE });
-    if (String(url).endsWith('/v1/rent')) sent.push(JSON.parse(init.body));
+    if ((typeof url === 'string' ? url : url.url).endsWith('/v1/door')) return json(200, { payTo: PAYEE, network: BASE });
+    if ((typeof url === 'string' ? url : url.url).endsWith('/v1/rent')) sent.push(JSON.parse(init.body ?? (await url.clone().text())));
     return json(200, { leaseId: LEASE, paidThrough: 1_000_000_000_000 });
   };
   try {
