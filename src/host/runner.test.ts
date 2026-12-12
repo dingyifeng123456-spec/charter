@@ -1025,3 +1025,11 @@ test('web domain: homeAccess carries the home\'s https address', async () => {
     http: { url: `https://h${HOME_ID}.${WEB_DOMAIN}`, port: 8080 },
   });
 });
+test('removeHome keeps the disk and record when volume removal fails', async () => {
+  const root = await outRoot();
+  let deleted = false;
+  const { exec } = fake((args) => args[0] === 'volume' ? { code: 1, stderr: 'volume is in use' } : { code: 0 });
+  const r = dockerRunner({ exec, outRoot: root, allow: [], homes: { get: () => ({ id: 'h1', diskPath: join(root, 'h1.img'), volumeName: 'vol-h1' }), delete: () => { deleted = true; } } } as never);
+  await assert.rejects(r.removeHome('h1'));
+  assert.equal(deleted, false);
+});
