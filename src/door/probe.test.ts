@@ -241,7 +241,7 @@ test('a host dropped while its offer is fetched is not probed', async () => {
     apiOf: () => honestHost(new Map(), id, opens),
   });
   try {
-    await until(() => reg.get(id) === undefined);
+    await until(() => new HostRegistry(file).get(id) === undefined);
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(opens, []);
   } finally { stop(); }
