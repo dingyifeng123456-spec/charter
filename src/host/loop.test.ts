@@ -815,3 +815,16 @@ test('a paid home is marked paidOnce before its lease is written closed, survivi
   assert.deepEqual(await homeSweep({ store, runner: afterRestart, homes, now: () => now + HOME_RETENTION_MS }), [HOME_ID]);
   assert.deepEqual(removed, [HOME_ID]);
 });
+test('a failed container stop is retried on the next window tick until it succeeds', async () => {
+  const store = new LeaseStore();
+  store.put(lease({ id: 'l-stop', state: 'expired' }));
+  let attempts = 0;
+  const { r, stops } = fakeRunner({ stop: async (id) => { attempts++; if (attempts === 1) throw new RunnerError('stop_failed', 'rm failed'); stops.push(id); } });
+  const stopRetry = new Set<string>();
+  const d: LoopDeps = { store, runner: r, now: () => T0, maxHomes: 1, stopRetry };
+  await windowTick(d);
+  assert.deepEqual([...stopRetry], ['l-stop']);
+  await windowTick(d);
+  assert.deepEqual(stops, ['l-stop']);
+  assert.equal(stopRetry.size, 0);
+});
