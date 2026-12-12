@@ -1,4 +1,5 @@
 // The offers the door lists: each listed host's own `GET /v1/offer`, kept fresh.
+import { HOME_IMAGES } from '../images.js';
 import { MAX_INTERVAL_SECONDS, offerFromJson } from '../offer.js';
 import type { Offer } from '../types.js';
 import { hostIdOf, normalizeHostUrl, type HostRegistry } from './hosts.js';
@@ -42,7 +43,7 @@ export async function checkHostOffer(url: string, f: typeof fetch): Promise<Offe
   if (o.openPrice !== 0n) return { refused: 'open_price' };
   if (o.statusPrice !== 0n) return { refused: 'status_price' };
   if (o.intervalSeconds !== LISTED_INTERVAL_SECONDS) return { refused: 'interval' };
-  if (o.home && !o.images.includes('charter-home')) return { refused: 'home_image' };
+  if (o.home && !o.images.some((image) => HOME_IMAGES.includes(image))) return { refused: 'home_image' };
   return o;
 }
 
