@@ -3,7 +3,7 @@
 import { createBaseAccountSDK } from '@base-org/account';
 import { requestRevoke, requestSpendPermission } from '@base-org/account/spend-permission';
 import { esc } from './grants.js';
-import { BEFORE_YOU_START, clampAllowance, errorWords, formatUsdc, hoursFor, stateWords, stopWords } from './allow-copy.js';
+import { BEFORE_YOU_START, clampAllowance, errorWords, formatUsdc, hoursFor, showIfMoved, stateWords, stopWords } from './allow-copy.js';
 
 /** The cancel button: the revoke call was proven on mainnet 2026-11-25 (plan Task 9 step 2, docs/demo.md). */
 const CANCEL_TESTED = true;
@@ -166,14 +166,16 @@ async function main(root: HTMLElement): Promise<void> {
       const r = await fetch(`/v1/allowances/${encodeURIComponent(id)}/permission`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: json(permission) });
       const body = (await r.json().catch(() => ({}))) as View & { error?: string };
       if (!r.ok) {
+        if (await showIfMoved(() => getView(id), showDone)) return;
         status.textContent = errorWords(body.error ?? String(r.status));
         approve.disabled = body.error === 'not_waiting';
         return;
       }
       showDone(body);
     } catch {
-      approve.disabled = false;
-      status.textContent = 'Could not reach Charter. Check your connection and press 2 again. You will be asked to sign again.';
+      if (await showIfMoved(() => getView(id), showDone)) return;
+        approve.disabled = false;
+        status.textContent = 'Could not reach Charter. Check your connection and press 2 again. You will be asked to sign again.';
     }
   });
 
