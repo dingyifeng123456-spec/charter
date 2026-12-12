@@ -378,7 +378,7 @@ async function showRecent(host: HTMLElement, token: number): Promise<void> {
   for (const r of rows) {
     const tr = el('tr');
     tr.append(el('td', 'num', ago(r.createdAt, now)));
-    tr.append(el('td', 'mono', `${r.id}…`, r.state ? ` ` : '', r.state ? chip((Object.hasOwn(STATE_LABEL, r.state) ? STATE_LABEL[r.state] : undefined), r.state === 'done' ? 'gold' : '') : ''));
+    tr.append(el('td', 'mono', `${r.id}…`, r.state ? ` ` : '', r.state ? chip((Object.hasOwn(STATE_LABEL, r.state) ? STATE_LABEL[r.state] : r.state), r.state === 'done' ? 'gold' : '') : ''));
     tr.append(el('td', 'num', String(r.ticks)));
     tr.append(el('td', 'mono', r.payer ? link(shortHex(r.payer, 6, 4), `https://basescan.org/address/${r.payer}`) : ''));
     const l = landingLink(r.landing);
