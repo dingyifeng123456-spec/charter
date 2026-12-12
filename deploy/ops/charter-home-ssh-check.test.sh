@@ -64,6 +64,25 @@ expect '^miss h-na no address (3 in a row)' "$out"
 echo "{\"lease\":{\"id\":\"L-na\",\"homeId\":\"h-na\",\"job\":{\"image\":\"charter-home\"},\"access\":{\"ssh\":{\"host\":\"127.0.0.1\",\"port\":$OKP,\"user\":\"u\"}}}}" > "$T/www/v1/leases/L-na"
 DATA_DIR="$T/d2" STATE_DIR="$T/s2" run --alert >/dev/null
 [ "$(cat "$T/s2/home-ssh-h-na.state")" = ok ] && grep -q RECOVERED "$T/s2/alerts.log" && echo "PASS recovered once it has an address" || { echo "FAIL no recovery"; fail=1; }
+# an invalid homeId or ssh address is never cached or probed as a home line
+mkdir -p "$T/d3" "$T/s3"
+cat > "$T/d3/door-ledger.json" <<J
+[{"leaseId":"L-badhost","createdAt":$now,"offer":$off,"offerId":"o","stopped":false,"ticksPaidToHost":5},
+ {"leaseId":"L-badport","createdAt":$now,"offer":$off,"offerId":"o","stopped":false,"ticksPaidToHost":5},
+ {"leaseId":"L-badhome","createdAt":$now,"offer":$off,"offerId":"o","stopped":false,"ticksPaidToHost":5}]
+J
+echo '{"lease":{"id":"L-badhost","homeId":"h-badhost","job":{"image":"charter-home"},"access":{"ssh":{"host":"-oProxyCommand=evil","port":22}}}}' > "$T/www/v1/leases/L-badhost"
+echo '{"lease":{"id":"L-badport","homeId":"h-badport","job":{"image":"charter-home"},"access":{"ssh":{"host":"127.0.0.1","port":70000}}}}' > "$T/www/v1/leases/L-badport"
+echo "{\"lease\":{\"id\":\"L-badhome\",\"homeId\":\"../escape\",\"job\":{\"image\":\"charter-home\"},\"access\":{\"ssh\":{\"host\":\"127.0.0.1\",\"port\":$OKP}}}}" > "$T/www/v1/leases/L-badhome"
+out=$(DATA_DIR="$T/d3" STATE_DIR="$T/s3" run); echo "$out"
+expect '^miss h-badhost no address' "$out"
+expect '^miss h-badport no address' "$out"
+expect '^skip L-badhome' "$out"
+[ ! -e "$T/s3/home-ssh-L-badhost.cache" ] && [ ! -e "$T/s3/home-ssh-L-badport.cache" ] && [ ! -e "$T/s3/home-ssh-L-badhome.cache" ] && echo "PASS invalid address not cached" || { echo "FAIL invalid address cached"; fail=1; }
+# a poisoned cache line from an older run is skipped, never probed
+echo 'home ../escape 127.0.0.1 22' > "$T/s3/home-ssh-L-badhost.cache"
+out=$(DATA_DIR="$T/d3" STATE_DIR="$T/s3" run)
+expect '^skip L-badhost: cached home address is not valid' "$out"
 # second run must not GET again: kill the door; cached answers still work
 kill %1 2>/dev/null; sleep 0.5
 out=$(run); expect '(3 in a row)' "$out"; expect '^ok h-ok' "$out"
