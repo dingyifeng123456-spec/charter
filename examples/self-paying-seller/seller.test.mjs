@@ -270,7 +270,7 @@ test("a settlement failure never serves the answer", async () => {
 
 test("a ledger that cannot be written does not fail a call that already settled", async () => {
   const logs = [];
-  const other = await createSeller({ payTo: PAY_TO, price: "$0.002", facilitatorUrl: fac.url, ledgerPath: dir, log: (line) => logs.push(line) });
+  const other = await createSeller({ payTo: PAY_TO, price: "$0.002", facilitatorUrl: fac.url, ledgerPath: dirname(ledger), log: (line) => logs.push(line) });
   const addr = await other.listen(0, "127.0.0.1");
   try {
     const out = await buy(`http://127.0.0.1:${addr.port}/v1/hello`, { account: BUYER });
