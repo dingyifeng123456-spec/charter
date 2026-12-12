@@ -22,7 +22,7 @@ import { HostError } from '../tenant/host-api.js';
 import type { JobSpec, Offer } from '../types.js';
 import { BASE_USDC, type Gate } from '../x402/seller.js';
 import { stubGate } from './x402.js';
-import { CapitalCapError, channelSalt, DepositPendingError, DepositTimeoutError, doorPayer, httpHostApi, DOOR_MAX_TIMEOUT_SECONDS, MAX_OUTPUT_PARTS, PENDING_CHECK_MS, paysOnly, UnexpectedPaymentError, type DepositFor, type DoorPayer, type ReadContract } from './host-http.js';
+import { asTick, CapitalCapError, channelSalt, DepositPendingError, DepositTimeoutError, doorPayer, httpHostApi, DOOR_MAX_TIMEOUT_SECONDS, MAX_OUTPUT_PARTS, PENDING_CHECK_MS, paysOnly, UnexpectedPaymentError, type DepositFor, type DoorPayer, type ReadContract } from './host-http.js';
 import { CapitalBook } from './capital.js';
 import { HostQueue } from './host-queue.js';
 import { reapChannels } from './hosts.js';
@@ -844,5 +844,28 @@ test('after a host cuts its tick price, an open lease\'s next tick pays the lowe
   } finally {
     server.closeAllConnections();
     server.close();
+  }
+});
+test('asTick accepts a genuine tick answer and refuses anything else with 502', () => {
+  assert.deepEqual(asTick({ paidIntervals: 2, paidThrough: 123, duplicate: false }), {
+    paidIntervals: 2,
+    paidThrough: 123,
+    duplicate: false,
+  });
+  assert.deepEqual(asTick({ paidIntervals: 0, duplicate: true }), { paidIntervals: 0, duplicate: true });
+  for (const bad of [
+    {},
+    null,
+    { paidIntervals: '2', duplicate: false },
+    { paidIntervals: -1, duplicate: false },
+    { paidIntervals: 1.5, duplicate: false },
+    { paidIntervals: 1, duplicate: 'no' },
+    { paidIntervals: 1, duplicate: false, paidThrough: 'soon' },
+    { paidIntervals: 1, duplicate: false, paidThrough: 0 },
+  ]) {
+    assert.throws(
+      () => asTick(bad),
+      (e: unknown) => e instanceof HostError && e.status === 502 && e.error === 'bad_tick_answer',
+    );
   }
 });
