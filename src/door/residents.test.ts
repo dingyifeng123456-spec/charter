@@ -377,7 +377,7 @@ test('checkResidents skips a home that relisted while an earlier home was being 
   const p = pass(store, {
     now: NOW + HOUR,
     fetchCard: async (u) => {
-      if (u.startsWith(entry(1).web)) store.put({ ...entry(2), leaseId: 'lease-9', listedAt: NOW + HOUR });
+      if (u.startsWith(entry(1).web)) store.put({ ...entry(2), leaseId: 'lease-9', listedAt: NOW + HOUR, cardSeenAt: NOW });
       return card({ payTo: WALLET });
     },
   });
