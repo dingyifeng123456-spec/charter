@@ -78,10 +78,11 @@ probe() { # probe <host> <port>
   case "$banner" in SSH-*) return 0 ;; *) return 1 ;; esac
 }
 
-declare -A seen=()
+declare -A seen=() seen_hid=()
 NOADDR_ID=""
 miss() { # miss <leaseId> <homeId> <label for the line> <what is wrong, for the alert>
   local id="$1" hid="$2" label="$3" what="$4" missf="$STATE/home-ssh-$1.miss" n
+  seen_hid[$hid]=1
   n=$(( $(cat "$missf" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$missf"
   echo "miss $hid $label ($n in a row)"
   if [ "$n" -ge "$MISSES_MAX" ] && [ "$alert" = 1 ]; then
@@ -94,8 +95,8 @@ for id in $live; do
   if [ ! -r "$cache" ]; then
     learn "$id"; rc=$?
     if [ "$rc" = 2 ]; then
-      seen_hid="$NOADDR_ID"; echo "$seen_hid" > "$STATE/home-ssh-$id.hid"
-      miss "$id" "$seen_hid" "no address" "no address has been published for this home yet"; continue
+      noaddr_hid="$NOADDR_ID"; echo "$noaddr_hid" > "$STATE/home-ssh-$id.hid"
+      miss "$id" "$noaddr_hid" "no address" "no address has been published for this home yet"; continue
     elif [ "$rc" != 0 ]; then
       echo "skip $id: could not read or classify the lease from the door"; continue
     fi
@@ -109,6 +110,7 @@ for id in $live; do
   esac
   key="home-ssh-$hid"; title="Charter home $hid SSH"
   if probe "$host" "$port"; then
+    seen_hid[$hid]=1
     echo "ok $hid $host:$port"
     rm -f "$STATE/home-ssh-$id.miss"
     [ "$alert" = 1 ] && "$here/charter-alert.sh" "$key" ok "$title" "answers SSH at $host:$port"
@@ -124,7 +126,7 @@ for c in "$STATE"/home-ssh-*.cache "$STATE"/home-ssh-*.hid; do
   id="${c##*/home-ssh-}"; id="${id%.*}"
   [ -n "${seen[$id]:-}" ] && continue
   case "$c" in *.hid) read -r hid < "$c" ;; *) read -r _ hid _ < "$c" ;; esac
-  [ -n "${hid:-}" ] && rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
+  [ -n "${hid:-}" ] && [ -n "${seen_hid[$hid]:-}" ] || rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
   rm -f "$STATE/home-ssh-$id.cache" "$STATE/home-ssh-$id.hid" "$STATE/home-ssh-$id.miss"
 done
 exit 0
