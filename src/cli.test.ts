@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { DEFAULT_DOOR, formatUsdc, runCli, sshLine, type CliDeps } from './cli.js';
+import { DEFAULT_DOOR, formatUsdc, leaseExitCode, runCli, sshLine, type CliDeps } from './cli.js';
 import type { Answer, DoorClient } from './fund/door-client.js';
 
 const KEY_HEX = '59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d';
@@ -511,4 +511,18 @@ test('status says when the door stopped the lease, though the host still runs it
   const json = await cli(['status', LEASE, '--json'], {}, door, clock);
   assert.equal(json.code, 0, json.err);
   assert.equal(JSON.parse(json.out).stopped, true);
+});
+test('leaseExitCode is 1 when the loop stopped stalled or unpaid', () => {
+  const result = (state: string, stoppedReason?: string) =>
+    ({ lease: { state }, stoppedReason }) as unknown as Parameters<typeof leaseExitCode>[0];
+  assert.equal(leaseExitCode(result('running', 'stalled')), 1);
+  assert.equal(leaseExitCode(result('awaiting_first_tick', 'no_paid_through')), 1);
+});
+
+test('leaseExitCode is 0 for done and max_intervals, 1 for closed', () => {
+  const result = (state: string, stoppedReason?: string) =>
+    ({ lease: { state }, stoppedReason }) as unknown as Parameters<typeof leaseExitCode>[0];
+  assert.equal(leaseExitCode(result('done', 'done')), 0);
+  assert.equal(leaseExitCode(result('running', 'max_intervals')), 0);
+  assert.equal(leaseExitCode(result('closed', 'closed')), 1);
 });
