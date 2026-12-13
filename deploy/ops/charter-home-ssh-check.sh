@@ -82,7 +82,7 @@ declare -A seen=() seen_hid=()
 NOADDR_ID=""
 miss() { # miss <leaseId> <homeId> <label for the line> <what is wrong, for the alert>
   local id="$1" hid="$2" label="$3" what="$4" missf="$STATE/home-ssh-$1.miss" n
-  seen_hid[$hid]=1
+  [ -n "$hid" ] && seen_hid[$hid]=1
   n=$(( $(cat "$missf" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$missf"
   echo "miss $hid $label ($n in a row)"
   if [ "$n" -ge "$MISSES_MAX" ] && [ "$alert" = 1 ]; then
@@ -110,7 +110,7 @@ for id in $live; do
   esac
   key="home-ssh-$hid"; title="Charter home $hid SSH"
   if probe "$host" "$port"; then
-    seen_hid[$hid]=1
+    [ -n "$hid" ] && seen_hid[$hid]=1
     echo "ok $hid $host:$port"
     rm -f "$STATE/home-ssh-$id.miss"
     [ "$alert" = 1 ] && "$here/charter-alert.sh" "$key" ok "$title" "answers SSH at $host:$port"
