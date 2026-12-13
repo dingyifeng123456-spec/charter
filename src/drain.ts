@@ -33,7 +33,7 @@ export function drainServer(
     }, timeoutMs);
     timer.unref?.();
     try {
-      server.close(() => finish(true));
+      server.close((err) => finish(!err));
     } catch {
       finish(false);
       return;
