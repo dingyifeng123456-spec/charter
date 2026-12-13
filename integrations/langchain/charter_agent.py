@@ -75,6 +75,10 @@ def _tool_text(result: Any) -> str:
 def _parse(result: Any) -> Any:
     """A charter-mcp tool answers with one JSON document as text."""
     text = _tool_text(result)
+    if text.startswith("Error:"):
+        # A charter-mcp refusal is plain text, not JSON. Read as an answer it would
+        # pass the offers/wallet checks and go on to the paid call.
+        raise RuntimeError(text)
     try:
         return json.loads(text)
     except (json.JSONDecodeError, TypeError):
