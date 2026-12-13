@@ -175,7 +175,7 @@ test('a renter posting the code from the lease read is bound to the payer wallet
   const w = world();
   const code = w.door.codeFor('lease', 'L1');
   assert.equal(await handleMention(w.deps, mention({ text: `@charterbox ${code}` })), 'replied');
-  assert.deepEqual(w.selfOptins.read().renters, { [RENTER]: { handle: 'Ada_X', at: NOW, mentionId: 'm1' } });
+  assert.deepEqual(w.selfOptins.read().renters, { [RENTER]: { handle: 'Ada_X', at: NOW, mentionId: 'm1', authorId: 'a1' } });
   assert.deepEqual(w.posts, [{ text: OPTIN_REPLY.bound, replyTo: 'm1' }]);
   assert.ok(w.sent.some((t) => t.startsWith('opt-in: @Ada_X is now named as a renter (0x11111111)')));
   assert.equal(w.prompts.length, 0);
@@ -405,4 +405,13 @@ test('the fixed replies pass the lint with no facts at all', () => {
   for (const text of Object.values(OPTIN_REPLY)) {
     assert.deepEqual(lint(text, { facts: { facts: [], txLinks: [], mentionable: [] }, rules: { banned: DEFAULT_BANNED }, siteHost: 'charter.example' }), [], text);
   }
+});
+test('a renamed handle rebinds its opt-in, and stop from the new handle unbinds it', async () => {
+  const w = world();
+  const code = w.door.codeFor('lease', 'L1');
+  await handleMention(w.deps, mention({ text: `@charterbox ${code}` }));
+  assert.equal(await handleMention(w.deps, mention({ id: 'm2', conversationId: 'c2', authorHandle: 'Ada_New', text: `@charterbox ${code}` })), 'replied');
+  assert.equal(w.selfOptins.read().renters[RENTER]?.handle, 'Ada_New');
+  assert.equal(await handleMention(w.deps, mention({ id: 'm3', conversationId: 'c3', authorHandle: 'Ada_New', text: `@charterbox ${code} stop` })), 'replied');
+  assert.deepEqual(w.selfOptins.read().renters, {});
 });
