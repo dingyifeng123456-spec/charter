@@ -303,7 +303,7 @@ this change re-run `deploy/ops/install-box.sh` (it copies the script to `/usr/lo
 `charter-backup-pull.sh` to `~/bin/` on the Air. Before restoring `referrals.json` or `referral-payouts.jsonl`,
 read "Restoring referral files from a backup" under Referrals: an older copy makes paid money look owed. Restore one with
 `charter-backup-pull.sh --restore <tgz> charter-fund/data/state.json`; stop the fund first, copy it to
-`/root/charter-fund/data/state.json` owned by uid 1000, mode 600, then start it.
+`/root/charter-fund/data/state.json` owned by uid 1000, mode 600, then start it. The fund loop holds `data/loop.lock` while it runs, so a second fund loop on the same data dir is refused; the lock is not backed up.
 
 Access is a dedicated key, not the `toon_node` key: the Air did not have that key, and a forced command is
 safer than a root shell on the box. The box's `authorized_keys` carries
