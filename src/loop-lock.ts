@@ -1,6 +1,6 @@
-// One biller loop per data dir. Two loops on one state.json would each book the same pulls to credit and
-// refund pooled money, so the loop takes loop.lock (created with `wx`) before its first cycle and holds it
-// until it exits. The operator's commands (stop, status, resolve-refund) never take it.
+// One loop per data dir. Two loops on one state.json would each book the same work and
+// pay pooled money twice, so the loop takes loop.lock (created with `wx`) before its first cycle and holds it
+// until it exits. The operator's commands never take it.
 //
 // The lock names the process (pid) and the machine or container it runs in (hostname). Inside one container
 // a live pid means a loop is running; a pid that is gone, or our own pid (the container restarted and this is
@@ -90,7 +90,7 @@ function staleWhy(file: string, b: Body | undefined, w: LockWho): string | undef
  * Takes the data dir's loop lock, taking over a stale one. Throws LockHeld when a live loop holds it.
  * `log` hears about a takeover.
  */
-export function takeLock(dir: string, w: LockWho = defaultWho(), log: (msg: string) => void = () => {}): HeldLock {
+export function takeLock(dir: string, w: LockWho = defaultWho(), log: (msg: string) => void = () => {}, name = 'biller', commands = 'stop, status, resolve-refund'): HeldLock {
   const file = join(dir, LOCK_FILE);
   const nonce = randomBytes(8).toString('hex');
   const body = (): string => JSON.stringify({ pid: w.pid, host: w.host, nonce, at: w.now() } satisfies Body);
@@ -105,8 +105,8 @@ export function takeLock(dir: string, w: LockWho = defaultWho(), log: (msg: stri
     const why = staleWhy(file, b, w);
     if (why === undefined) {
       throw new LockHeld(
-        `another biller loop holds ${file} (pid ${b?.pid ?? '?'} on ${b?.host ?? '?'}); two loops would book the same pulls twice, so this one does not run. `
-        + `Use the commands (stop, status, resolve-refund), which take no lock. If no loop is running, remove ${file}.`,
+        `another ${name} loop holds ${file} (pid ${b?.pid ?? '?'} on ${b?.host ?? '?'}); two loops would book the same pulls twice, so this one does not run. `
+        + `Use the commands (${commands}), which take no lock. If no loop is running, remove ${file}.`,
       );
     }
     log(`taking over a stale loop lock (${why})`);
