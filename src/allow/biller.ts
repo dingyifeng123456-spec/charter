@@ -1,7 +1,7 @@
 // The allowance biller: one pass over the live allowances, run every 60 s. For each one a person approved,
 // it pulls USDC from their account with the spend permission (about a day of ticks at a time) and pays the
 // home's hourly tick through the door, exactly as the grant fund's paymaster does. It never opens a fresh
-// home or names another host's offer, it pays nothing while a grant pays the home, and when an allowance
+// home or names another host's offer, it pays nothing while a grant pays the home (clearing the lapse clock then, so the allowance can re-open after the grant), and when an allowance
 // ends it revokes the permission and sends the unspent credit back to the account.
 //
 // Crash safety: every send (pull, tick, re-open, refund) is recorded in the state file before it goes out,
@@ -520,7 +520,15 @@ class One {
     await this.post({ remainingMicro: st.remainingMicro.toString(), periodEndsAt: st.periodEndsAt, creditMicro: this.e.creditMicro });
     const h = await this.home();
     if (!h.hostKnown) return this.finish({ state: 'ended', endReason: 'home_gone' }, st);
-    if (h.grantLive) return; // a grant pays this home; the biller starts at the hour after its last
+    if (h.grantLive) {
+      // A grant pays this home; clear the lapse clock so a home closed before the grant
+      // does not end the allowance as home_gone when the grant ends.
+      if (this.e.lapsedSince !== undefined) {
+        delete this.e.lapsedSince;
+        this.save();
+      }
+      return;
+    }
     if (h.leaseId === null) return this.problem('lease', `allowance ${short(this.id)}: the door has no lease for home ${this.a.homeId}; nothing paid`);
 
     const lapsedOut = this.e.lapsedSince !== undefined && this.t - this.e.lapsedSince > LAPSE_END_MS;
