@@ -220,6 +220,13 @@ export async function checkResidents(d: {
   for (const l of d.store.all()) {
     try {
       const now = d.now();
+      // A home that relisted during this pass is judged by its new listing next pass, not by
+      // this snapshot's lease, wallet and web.
+      const relisted = (): boolean => {
+        const cur = d.store.get(l.homeId);
+        return !cur || cur.leaseId !== l.leaseId || cur.wallet !== l.wallet || cur.web !== l.web || cur.listedAt !== l.listedAt;
+      };
+      if (relisted()) continue;
       const lease = d.lease(l.leaseId);
       if (!lease || lease.stopped || (!d.skipLiveness && !leaseLive(lease, now)) || d.webOff(l.homeId) || homeWebOrigin(l.web, l.homeId) !== l.web) {
         d.store.remove(l.homeId);
@@ -232,6 +239,7 @@ export async function checkResidents(d: {
       } catch {
         ok = false;
       }
+      if (relisted()) continue;
       if (ok) {
         d.store.cardOk(l.homeId, now);
         continue;
