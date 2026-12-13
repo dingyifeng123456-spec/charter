@@ -25,6 +25,7 @@ import { fileRequestSink } from './reqlog.js';
 import { blockAddresses, safeFetch } from './safe-fetch.js';
 import { errorReason } from './redact.js';
 import { doorApp } from './server.js';
+import { drainServer } from '../drain.js';
 import { AllowanceStore } from './allowances.js';
 import { GrantStore, readFundPublic } from './grants.js';
 import { BASE_USDC, buildSchemes, facilitatorOffersBatch, parseClaimKey, type Schemes, type X402Config } from '../x402/seller.js';
@@ -379,8 +380,7 @@ async function main(): Promise<void> {
       stopProbes();
       stopReaper();
       void claims.stop();
-      server.close();
-      resolve();
+      void drainServer(server).then(() => resolve());
     };
     process.once('SIGINT', () => void stop());
     process.once('SIGTERM', () => void stop());
