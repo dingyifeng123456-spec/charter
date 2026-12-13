@@ -20,14 +20,14 @@ const rej = (text: string, reason: string, o: Partial<typeof ctx & { replyToHand
 };
 
 test('rejects a banned word in a stem-changed inflection', () => {
-  const banned = { rules: { banned: ['escape', 'party', 'stop', 'guarantee', 'token'] } };
-  rej('escaping the sandbox', 'banned word "escape"', banned);
-  rej('two parties tonight', 'banned word "party"', banned);
-  rej('we partied late', 'banned word "party"', banned);
-  rej('stopping now', 'banned word "stop"', banned);
-  rej('it stopped', 'banned word "stop"', banned);
-  rej('the guaranteer signed', 'banned word "guarantee"', banned);
-  assert.deepEqual(run('escapement and tokenize stay clean', banned), []);
+  const banned = { rules: { banned: ['escape', 'party', 'stop', 'guarantee', 'token', 'late', 'large', 'die'] } };
+  rej('escaping the sandbox', 'banned word: escape', banned);
+  rej('two parties tonight', 'banned word: party', banned);
+  rej('we partied late', 'banned word: party', banned);
+  rej('stopping now', 'banned word: stop', banned);
+  rej('it stopped', 'banned word: stop', banned);
+  rej('the guaranteer signed', 'banned word: guarantee', banned);
+  rej('the escaper left', 'banned word: escape', banned); rej('later today', 'banned word: late', banned); rej('the largest home', 'banned word: large', banned); rej('dying light', 'banned word: die', banned); rej('guaranteeing the rate', 'banned word: guarantee', banned); assert.deepEqual(run('escapement and tokenize stay clean', banned), []);
 });
 
 test('passes a clean post', () => {
