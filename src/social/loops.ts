@@ -402,13 +402,13 @@ export async function weeklyTick(deps: LoopDeps): Promise<void> {
     return;
   }
 
-  if (hour >= REPORT_HOUR && !s.week.reportSent) {
+  if (hour >= REPORT_HOUR && !s.week.reportSent) { let reportSent = false;
     try {
-      await deps.tg.send(weeklyReport(s, now, week, deps.cfg));
+      await deps.tg.send(weeklyReport(s, now, week, deps.cfg)); reportSent = true;
     } catch {
-      return; // Not marked sent: the next tick retries within the same week.
+      // Not marked sent: the next tick retries within the same week.
     }
-    deps.state.update((st) => void (st.week.reportSent = true));
+    if (reportSent) deps.state.update((st) => void (st.week.reportSent = true));
   }
 
   if (hour < SUMMARY_HOUR || s.week.summaryPosted) return;
