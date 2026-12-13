@@ -12,7 +12,7 @@ import type { Mention } from './x.js';
 export const SELF_OPTINS_FILE = 'self-optins.json';
 
 /** One binding the service wrote. `handle` has no '@' and keeps X's own casing. */
-export interface SelfOptin { handle: string; at: number; mentionId: string }
+export interface SelfOptin { handle: string; at: number; mentionId: string; authorId?: string }
 type Section = 'renters' | 'grants' | 'hosts';
 const SECTIONS: Section[] = ['renters', 'grants', 'hosts'];
 /** Keys are lowercased: payer wallets for renters, grant ids, host ids. Same shape as optins.json. */
@@ -49,7 +49,7 @@ export class SelfOptinStore {
       if (!isObj(sec)) throw bad;
       for (const [k, v] of Object.entries(sec)) {
         if (!isObj(v) || typeof v.handle !== 'string' || !X_HANDLE.test(v.handle) || typeof v.at !== 'number' || typeof v.mentionId !== 'string') throw bad;
-        out[s][k.toLowerCase()] = { handle: v.handle, at: v.at, mentionId: v.mentionId };
+        out[s][k.toLowerCase()] = { handle: v.handle, at: v.at, mentionId: v.mentionId, ...(typeof v.authorId === 'string' ? { authorId: v.authorId } : {}) };
       }
     }
     return out;
@@ -200,14 +200,22 @@ export async function handleOptin(deps: LoopDeps, m: Mention, parsed: ParsedOpti
     deps.selfOptins.update((s) => {
       const cur = s[subject.section][subject.key];
       const mine = cur !== undefined && cur.handle.toLowerCase() === handle.toLowerCase();
+      const sameAccount = cur !== undefined && cur.authorId !== undefined && cur.authorId === m.authorId;
       if (parsed.stop) {
-        if (!mine) return void (outcome = 'stop from a handle that is not opted in');
-        delete s[subject.section][subject.key];
-        outcome = 'unbound';
-      } else {
-        if (mine) return void (outcome = 'already opted in');
-        if (cur !== undefined) return void (outcome = 'already bound to another handle');
-        s[subject.section][subject.key] = { handle, at: now, mentionId: m.id };
+        if (!mine && !sameAccount) outcome = 'stop from a handle that is not opted in';
+        else {
+          delete s[subject.section][subject.key];
+          outcome = 'unbound';
+        }
+      } else if (mine) {
+        if (cur.authorId === undefined) cur.authorId = m.authorId;
+        outcome = 'already opted in';
+      } else if (sameAccount) {
+        s[subject.section][subject.key] = { handle, at: now, mentionId: m.id, authorId: m.authorId };
+        outcome = 'bound';
+      } else if (cur !== undefined) outcome = 'already bound to another handle';
+      else {
+        s[subject.section][subject.key] = { handle, at: now, mentionId: m.id, authorId: m.authorId };
         outcome = 'bound';
       }
     });
