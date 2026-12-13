@@ -35,9 +35,9 @@ test('sessionSigner: one key per wallet address, kept in the store, so a reload 
   assert.match(sig, /^0x[0-9a-f]{130}$/);
 });
 
-test('sessionSigner: a store that throws (private mode) still yields a signer, just not a lasting one', () => {
+test('sessionSigner: a store that throws (private mode) still yields one signer for the page, so every tick deposits into the same channel', () => {
   const broken = { ...memoryStore(), getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } } as Storage;
-  assert.match(sessionSigner(A, broken).address, /^0x[0-9a-fA-F]{40}$/);
+  const first = sessionSigner(A, broken); assert.match(first.address, /^0x[0-9a-fA-F]{40}$/); assert.equal(sessionSigner(A, broken).address, first.address);
 });
 
 test('channelStorage: get, set and delete round-trip per wallet, and two wallets do not share a channel record', async () => {
