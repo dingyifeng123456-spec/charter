@@ -327,8 +327,8 @@ export function dockerRunner(opts: {
     } catch (e) {
       // An unformatted image would pass the next call's exists check and never get mkfs.
       if (madeDisk) {
-        await removeVolume(exec, volumeName(homeId));
-        if (device) await detachDisk(h.tools.losetup, device);
+        await removeVolume(exec, volumeName(homeId)).catch(() => undefined);
+        if (device) await detachDisk(h.tools.losetup, device).catch(() => undefined);
         await rm(madeDir ? dir : disk, { recursive: true, force: true });
       }
       if (e instanceof RunnerError) throw e;
