@@ -951,8 +951,10 @@ test('yesterdayFacts counts only outside leases opened on the UTC day before, by
   assert.deepEqual(yesterdayFacts({ ...src, leases: [] }, new Set(), now), []);
 });
 test('weekly: a failed Telegram send does not mark the report sent; the next tick retries', async () => {
-  const t = setup();
-  t.clock.set(MONDAY);
+  const t = setup({});
+  t.state.update((s) => { s.week = { key: '2026-W48', hoursPaidAtStart: 0, summaryPosted: true, reportSent: false }; });
+  t.clock.now = Date.UTC(2026, 10, 23, 13, 5);
+  t.beat();
   let failReport = true;
   const original = t.tg.send.bind(t.tg);
   t.tg.send = async (text: string) => {
@@ -960,9 +962,9 @@ test('weekly: a failed Telegram send does not mark the report sent; the next tic
     await original(text);
   };
   await weeklyTick(t.deps);
-  assert.notEqual(t.deps.state.get().weeks[isoWeekKey(MONDAY)]?.reportSent, true);
+  assert.equal(t.state.get().week?.reportSent, false);
   failReport = false;
   await weeklyTick(t.deps);
   assert.equal(t.tg.sent.filter((m) => m.includes('Weekly report')).length, 1);
-  assert.equal(t.deps.state.get().weeks[isoWeekKey(MONDAY)]?.reportSent, true);
+  assert.equal(t.state.get().week?.reportSent, true);
 });
