@@ -25,9 +25,9 @@ export function depositFor(tickPrice: bigint, minimum: bigint): bigint {
 
 const prefix = (address: string) => `charter.x402.${address.toLowerCase()}`;
 
-function read(store: Storage, key: string): string | undefined {
+const pageFallback = new WeakMap<Storage, Map<string, string>>(); function read(store: Storage, key: string): string | undefined {
   try {
-    return store.getItem(key) ?? undefined;
+    return pageFallback.get(store)?.get(key) ?? store.getItem(key) ?? undefined;
   } catch {
     return undefined;
   }
@@ -36,9 +36,9 @@ function read(store: Storage, key: string): string | undefined {
 function write(store: Storage, key: string, value: string | undefined): void {
   try {
     if (value === undefined) store.removeItem(key);
-    else store.setItem(key, value);
+    else store.setItem(key, value); pageFallback.get(store)?.delete(key);
   } catch {
-    // Storage denied (private mode): the channel then lives as long as the page.
+    const held = pageFallback.get(store) ?? new Map<string, string>(); pageFallback.set(store, held); if (value === undefined) held.delete(key); else held.set(key, value);
   }
 }
 
