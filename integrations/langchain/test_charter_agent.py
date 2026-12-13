@@ -74,7 +74,7 @@ WALLET = {
 }
 
 
-def make_tools(run_result=RUN_DONE, lease_result=LEASE_DONE, run_error=None):
+def make_tools(run_result=RUN_DONE, lease_result=LEASE_DONE, run_error=None, offers_result=OFFERS, wallet_result=WALLET):
     """Fake Charter tools that record every call as (name, args)."""
     calls: list[tuple[str, dict]] = []
 
@@ -82,7 +82,7 @@ def make_tools(run_result=RUN_DONE, lease_result=LEASE_DONE, run_error=None):
     async def charter_offers() -> str:
         """Fake charter_offers."""
         calls.append(("charter_offers", {}))
-        return json.dumps(OFFERS)
+        return offers_result if isinstance(offers_result, str) else json.dumps(offers_result)
 
     @tool
     async def charter_run_python(script: str, waitSeconds: int = 40) -> str:
@@ -92,7 +92,7 @@ def make_tools(run_result=RUN_DONE, lease_result=LEASE_DONE, run_error=None):
         )
         if run_error is not None:
             raise run_error
-        return json.dumps(run_result)
+        return run_result if isinstance(run_result, str) else json.dumps(run_result)
 
     @tool
     async def charter_lease(leaseId: str) -> str:
@@ -104,7 +104,7 @@ def make_tools(run_result=RUN_DONE, lease_result=LEASE_DONE, run_error=None):
     async def charter_wallet() -> str:
         """Fake charter_wallet."""
         calls.append(("charter_wallet", {}))
-        return json.dumps(WALLET)
+        return wallet_result if isinstance(wallet_result, str) else json.dumps(wallet_result)
 
     tools = [charter_offers, charter_run_python, charter_lease, charter_wallet]
     return tools, calls
@@ -202,6 +202,27 @@ class CharterAgentTest(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("charter_run_python refused", err)
         self.assertEqual([c[0] for c in calls], ["charter_offers", "charter_run_python"])
+
+    def test_offers_refusal_text_stops_before_the_paid_call(self):
+        tools, calls = make_tools(offers_result="Error: door unreachable")
+        code, out, err = run_main([str(self.script)], tools)
+        self.assertEqual(code, 1)
+        self.assertIn("charter_offers refused", err)
+        self.assertEqual([c[0] for c in calls], ["charter_offers"])
+        self.assertEqual(paid_calls(calls), [])
+
+    def test_wallet_refusal_text_exits_1(self):
+        tools, calls = make_tools(wallet_result="Error: no wallet")
+        code, out, err = run_main(["--wallet-only"], tools)
+        self.assertEqual(code, 1)
+        self.assertIn("charter_wallet refused", err)
+        self.assertEqual([c[0] for c in calls], ["charter_wallet"])
+
+    def test_run_refusal_text_exits_1(self):
+        tools, calls = make_tools(run_result="Error: payment turned down")
+        code, out, err = run_main([str(self.script)], tools)
+        self.assertEqual(code, 1)
+        self.assertIn("charter_run_python refused", err)
 
     def test_offers_only_is_free(self):
         tools, calls = make_tools()
