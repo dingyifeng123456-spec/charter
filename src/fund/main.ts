@@ -11,6 +11,7 @@ import { doorClient, usdcBalance, type DoorClient } from './door-client.js';
 import { judge, JUDGE_API_VERSION, JUDGE_TIMEOUT_MS, uncountedJudgeError } from './judge.js';
 import { cycle, DEFAULT_GRANT_HOMES_PER_HOST, DEFAULT_GRANT_MIN_LEASES, GRANT_HOURS, makeJudgeOne, MAX_TICK_MICRO, type CycleDeps } from './paymaster.js';
 import { emptyState, loadState, saveState, type FundState } from './state.js';
+import { LOCK_BEAT_MS, takeLock, type HeldLock, type LockWho } from '../loop-lock.js';
 
 export const CYCLE_MS = 60_000;
 export const PROBLEM_MS = 3_600_000;
@@ -333,6 +334,11 @@ export function parseFundKey(text: string): `0x${string}` {
   return k as `0x${string}`;
 }
 
+/** The fund loop's lock on its data dir: a second fund loop there is refused. */
+export function takeLoopLock(dir: string, who?: LockWho): HeldLock {
+  return takeLock(dir, who, console.log, 'fund', 'stop, stop-all, status');
+}
+
 async function run(env: NodeJS.ProcessEnv): Promise<void> {
   const dir = need(env, 'CHARTER_FUND_DATA_DIR');
   const key = parseFundKey(readSecret(env, 'CHARTER_FUND_KEY_FILE'));
@@ -342,6 +348,9 @@ async function run(env: NodeJS.ProcessEnv): Promise<void> {
   const address = privateKeyToAccount(key).address;
   addSecrets(rpcUrl, fundToken, judgeKey, key, key.slice(2));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const lock = takeLoopLock(dir);
+  const beat = setInterval(() => lock.beat(), LOCK_BEAT_MS);
+  beat.unref?.();
   const state = existsSync(join(dir, 'state.json')) ? loadState(join(dir, 'state.json')) : emptyState();
 
   const door = await doorClient({ doorUrl: env.CHARTER_FUND_DOOR_URL?.trim() || DEFAULT_DOOR, key, fundToken, maxTickMicro: MAX_TICK_MICRO });
@@ -366,9 +375,13 @@ async function run(env: NodeJS.ProcessEnv): Promise<void> {
   console.log(`charter-fund up: address ${address}, data ${dir}`);
   const grantMinLeases = minLeases(env);
   const grantCap = grantHomesPerHost(env);
-  await runLoop({
+  try {
+    await runLoop({
     signal,
-    once: () => runOnce({ dir, state, door, address, balance: () => usdcBalance(address, rpcUrl), now: Date.now, judgeOne, minLeases: grantMinLeases, grantHomesPerHost: grantCap }),
+    once: async () => {
+      if (!lock.mine()) throw new Error('charter-fund lost its loop lock; stopping');
+      await runOnce({ dir, state, door, address, balance: () => usdcBalance(address, rpcUrl), now: Date.now, judgeOne, minLeases: grantMinLeases, grantHomesPerHost: grantCap });
+    },
     sleep: (ms) => new Promise<void>((r) => {
       const t = setTimeout(r, ms);
       wake = () => {
@@ -377,6 +390,10 @@ async function run(env: NodeJS.ProcessEnv): Promise<void> {
       };
     }),
   });
+  } finally {
+    clearInterval(beat);
+    lock.release();
+  }
   console.log('charter-fund stopped');
 }
 
