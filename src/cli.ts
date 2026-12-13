@@ -196,6 +196,11 @@ function leaseProgress(d: CliDeps, json: boolean | undefined): (e: LeaseEvent) =
   };
 }
 
+/** Exit 1 when the lease closed or the loop stopped stalled or unpaid; done and max_intervals are success. */
+export function leaseExitCode(r: RunLeaseResult): number {
+  return r.lease.state === 'closed' || r.stoppedReason === 'stalled' || r.stoppedReason === 'no_paid_through' ? 1 : 0;
+}
+
 function printResult(d: CliDeps, r: RunLeaseResult, json: boolean | undefined): number {
   const output = r.output ? decodeOutput(r.output) : undefined;
   if (json) {
@@ -216,7 +221,7 @@ function printResult(d: CliDeps, r: RunLeaseResult, json: boolean | undefined): 
     if (r.error) d.out(`boot error ${r.error}`);
     if (output !== undefined) d.out(`output\n${typeof output === 'string' ? output : JSON.stringify(output, null, 2)}`);
   }
-  return r.lease.state === 'closed' ? 1 : 0;
+  return leaseExitCode(r);
 }
 
 function leaseLines(l: Lease): string[] {
