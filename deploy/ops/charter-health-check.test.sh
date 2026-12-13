@@ -10,8 +10,8 @@ fail=0
 
 run() { # run <name> <script> <env-var> <offset-ms> <want-exit> <want-text>
   local name=$1 script=$2 var=$3 offset=$4 want=$5 text=$6
-  mkdir -p "$TMP/home"
-  printf '{"at":%s,"problems":[]}' "$(( $(date +%s) * 1000 + offset ))" > "$TMP/home/health.json"
+  mkdir -p "$TMP/home/data"
+  printf '{"at":%s,"problems":[]}' "$(( $(date +%s) * 1000 + offset ))" > "$TMP/home/data/health.json"
   local out rc
   out=$(env "$var=$TMP/home" bash "./$script" 2>&1); rc=$?
   if [ "$rc" = "$want" ] && printf '%s' "$out" | grep -q "$text"; then
