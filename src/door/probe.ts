@@ -101,7 +101,7 @@ export function startProbes(d: {
 
   const probe = async (hostId: string): Promise<void> => {
     const r = d.registry.get(hostId);
-    if (!r) return;
+    if (!r || r.state === 'dropped') return;
     // A host whose channel already holds funds needs no new deposit, so a full tier does not hold it back.
     if (d.locked(hostId) === 0n && d.depositFor(hostId) === 'over_cap') {
       d.log(`probe ${r.url}: waits for door capital`);
@@ -114,10 +114,10 @@ export function startProbes(d: {
     let offer: Offer | 'bad_offer';
     try {
       offer = await d.fetchOffer(r.url);
-      } catch {
-        offer = 'bad_offer';
-      }
-      if (!d.registry.get(hostId)) return;
+  } catch {
+    offer = 'bad_offer';
+  }
+      if (d.registry.get(hostId)?.state === 'dropped') return;
     if (offer === 'bad_offer') {
       countFirst();
       d.registry.probeResult(hostId, false, d.now());
