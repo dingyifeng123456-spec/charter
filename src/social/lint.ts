@@ -84,7 +84,7 @@ export function bannedWordRe(word: string): RegExp {
   const plain = letters.join('');
   const forms = [`${stem(letters)}(?:s|es|d|ed|ing|er|ers|est|ly)?`];
   // Stem-changed inflections: escaping (escape), parties/partied (party), stopping (stop).
-  if (/[^aeiou]e$/.test(plain)) forms.push(`${stem(letters.slice(0, -1))}ing`);
+  if (/(?:[^aeiou]|e)e$/.test(plain)) forms.push(`${stem(letters.slice(0, -1))}(?:ing|er|ers|est)`);  if (/ie$/.test(plain)) forms.push(`${stem([...letters.slice(0, -2), 'y'])}ing`);
   if (/[^aeiou]y$/.test(plain)) forms.push(`${stem([...letters.slice(0, -1), 'i'])}(?:es|ed|er|est|ly)`);
   if (/[^aeiou][aeiou][^aeiouwxy]$/.test(plain)) forms.push(`${stem([...letters, letters[letters.length - 1]!])}(?:ing|ed|er|est)`);
   return new RegExp('(?<![a-z0-9])(?:' + forms.join('|') + ')(?![a-z0-9])');
