@@ -27,6 +27,7 @@ export interface RunLeaseResult {
   spent: Micro;
   /** Why the host refused to boot the job, when it did. */
   error?: string;
+  stoppedReason?: 'max_intervals' | 'closed' | 'done' | 'stalled' | 'no_paid_through';
 }
 
 /**
@@ -91,9 +92,15 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
   /** The read and the next tick go out this long before the paid time ends (see tickLeadMs). */
   const leadMs = tickLeadMs(o.intervalSeconds);
   const spent0 = api.spent();
+  let stoppedReason: RunLeaseResult['stoppedReason'];
+  const stopped = (reason: NonNullable<RunLeaseResult['stoppedReason']>): void => {
+    stoppedReason = reason;
+    emit({ kind: 'stopped', reason });
+  };
   const result = (lease: Lease, extra: { output?: Buffer; error?: string } = {}): RunLeaseResult => ({
     lease,
     spent: api.spent() - spent0,
+    ...(stoppedReason ? { stoppedReason } : {}),
     ...extra,
   });
 
@@ -104,11 +111,11 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
     if (lease.state === 'done') {
       const output = lease.outputParts ? await api.output(leaseId) : Buffer.alloc(0);
       emit({ kind: 'output', bytes: output.length });
-      emit({ kind: 'stopped', reason: 'done' });
+      stopped('done');
       return { lease, output, finished: true };
     }
     if (lease.state === 'closed') {
-      emit({ kind: 'stopped', reason: 'closed' });
+      stopped('closed');
       return { lease, finished: true };
     }
     return { lease, finished: false };
@@ -201,14 +208,14 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
       if (cur.finished) return { ended: result(cur.lease, cur.output ? { output: cur.output } : {}) };
       if (cur.lease.paidIntervals < ticksSent) {
         // The host did not count the tick just paid. Paying again would buy nothing.
-        emit({ kind: 'stopped', reason: 'stalled' });
+        stopped('stalled');
         return { ended: result(cur.lease) };
       }
       if (cur.lease.paidIntervals === ticksSent) break;
       ticksSent = cur.lease.paidIntervals;
       paidUntil = cur.lease.paidThrough;
       if (paidUntil === undefined) {
-        emit({ kind: 'stopped', reason: 'no_paid_through' });
+        stopped('no_paid_through');
         return { ended: result(cur.lease) };
       }
     }
@@ -227,7 +234,7 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
     if ('ended' in p) return p.ended;
     if ('advanced' in p) {
       if (paidUntil === undefined) {
-        emit({ kind: 'stopped', reason: 'no_paid_through' });
+        stopped('no_paid_through');
         return result(p.advanced);
       }
       const w = await waitDue();
@@ -238,7 +245,7 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
     if (!p.hostPaidThrough) {
       // A host that accepts a tick but names no paid time is not paid again: look once and stop.
       const s = await settle();
-      if (!s.finished) emit({ kind: 'stopped', reason: 'no_paid_through' });
+      if (!s.finished) stopped('no_paid_through');
       return result(s.lease, s.output ? { output: s.output } : {});
     }
     const s = await watchUntil(paidUntil! - leadMs);
@@ -246,7 +253,7 @@ async function payLease(api: HostApi, o: LeaseOffer, leaseId: string, opts: RunL
     if (ticksPaid >= opts.maxIntervals) {
       // No more ticks, but the last interval is paid for: watch it out, to its end.
       const last = await watchUntil(paidUntil!);
-      if (!last.finished) emit({ kind: 'stopped', reason: 'max_intervals' });
+      if (!last.finished) stopped('max_intervals');
       return result(last.lease, last.output ? { output: last.output } : {});
     }
     const w = await waitDue(s);
