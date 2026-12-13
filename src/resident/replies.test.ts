@@ -788,3 +788,18 @@ test('gate 5b: a comment named in sent is handled even after handled lost it', (
   s.sent = [{ postId: 'p1', commentId: 'c1', replyId: 'r1', at: NOW - 1000, checked: true }];
   assert.match(refused(comment(), s), /handled/);
 });
+test('a halt whose Telegram send fails stays unannounced, so the next tick retries', async () => {
+  const { deps, store, tg } = setup({ verify: false });
+  let fail = true;
+  const real = tg.send.bind(tg);
+  tg.send = async (text: string) => {
+    if (fail) throw new Error('down');
+    await real(text);
+  };
+  await halt(deps, 'budget exhausted');
+  assert.equal(store.get().haltAnnounced, false);
+  fail = false;
+  await halt(deps, 'budget exhausted');
+  assert.equal(store.get().haltAnnounced, true);
+  assert.ok(tg.sent.some((m) => m.includes('resident halted')));
+});
