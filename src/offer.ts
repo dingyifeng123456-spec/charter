@@ -46,7 +46,7 @@ function isIntervalSeconds(v: unknown): v is number {
 const OFFER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 /** An image token: name segments, an optional :tag, an optional @sha256: digest. */
-const IMAGE_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,191}(:[A-Za-z0-9._-]{1,64})?(@sha256:[0-9a-f]{64})?$/;
+const IMAGE_RE = /^(?=.{1,255}$)[a-z0-9]+(?:[._-][a-z0-9]+)*(?::[0-9]{1,5})?(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)*(:[A-Za-z0-9._-]{1,64})?(@sha256:[0-9a-f]{64})?$/;
 
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string');
