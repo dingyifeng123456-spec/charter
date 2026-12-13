@@ -134,6 +134,9 @@ case "$verdict" in
     [ "$act" = 1 ] && rm -f "$ST/exit-guard.runs"
     say ok "Google answers through charter-anon" "$got from $URL with a bogus key" ;;
   unknown)
+    # An unknown run breaks the row: the exit was not seen blocked consecutively, so
+    # blocked runs either side of it must not add up toward the "in a row" alert.
+    [ "$act" = 1 ] && rm -f "$ST/exit-guard.runs"
     echo "unknown anon-exit: $got from $URL; not a Google block, nothing done" ;;
   blocked)
     if [ "$act" = 0 ]; then echo "blocked anon-exit: Google's error page ($got) through charter-anon; without --act nothing is done"; exit 0; fi
