@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { BatchSettlementChannelManager } from '@x402/evm/batch-settlement/server';
 import { execFileExec } from '../exec.js';
+import { drainServer } from '../drain.js';
 import { offerToJson } from '../offer.js';
 import type { Offer } from '../types.js';
 import { hostX402Command, idleMsFor, REFUND_IDLE_HOST_MS, startClaims } from '../x402/claims.js';
@@ -176,9 +177,7 @@ async function main(argv: string[]): Promise<number> {
       watch.stop();
       registrar.stop();
       void claims.stop();
-      server.close();
-      web?.close();
-      resolve();
+      void Promise.all([drainServer(server), web ? drainServer(web) : Promise.resolve(true)]).then(() => resolve());
     };
     process.once('SIGINT', stopAll);
     process.once('SIGTERM', stopAll);
