@@ -817,7 +817,7 @@ test('a paid home is marked paidOnce before its lease is written closed, survivi
 });
 test('a failed container stop is retried on the next window tick until it succeeds', async () => {
   const store = new LeaseStore();
-  store.put(lease({ id: 'l-stop', state: 'expired' }));
+  store.put(lease({ id: 'l-stop', state: 'running', paidThrough: T0 - 60_000, bootedAt: T0 - 90_000 }));
   let attempts = 0;
   const { r, stops } = fakeRunner({ stop: async (id) => { attempts++; if (attempts === 1) throw new RunnerError('stop_failed', 'rm failed'); stops.push(id); } });
   const stopRetry = new Set<string>();
