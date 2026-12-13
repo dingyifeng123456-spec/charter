@@ -51,7 +51,7 @@ if [ ! -r "$TOKEN_FILE" ]; then echo "FAIL: cannot read $TOKEN_FILE"; exit 1; fi
 
 rows=$(curl -fsS -m 20 -H "Authorization: Bearer $(tr -d '[:space:]' < "$TOKEN_FILE")" "$URL/channels" 2>&1)
 if [ $? -ne 0 ]; then echo "FAIL: GET $URL/channels: ${rows:0:200}"; exit 1; fi
-valid=$(printf '%s' "$rows" | jq -r 'if type == "array" and all(.[]; type == "object" and (.id | type == "string") and ([.collateral, .watermark, .landed] | all(.[]; type == "number" and . >= 0 and . <= 1000000000000000 and . == floor))) then "yes" else "no" end' 2>/dev/null) || valid=no
+valid=$(printf '%s' "$rows" | jq -r 'if type == "array" and all(.[]; type == "object" and (.id | type == "string") and (.status | type == "string") and ([.collateral, .watermark, .landed] | all(.[]; type == "number" and . >= 0 and . <= 1000000000000000 and . == floor))) then "yes" else "no" end' 2>/dev/null) || valid=no
 if [ "$valid" != yes ]; then echo "FAIL: GET $URL/channels answered a malformed channel list"; exit 1; fi
 row=$(printf '%s' "$rows" | jq -c --arg c "$CHAN" '[.[] | select(.id == $c)] | first // empty' 2>/dev/null)
 
