@@ -42,13 +42,18 @@ function write(store: Storage, key: string, value: string | undefined): void {
   }
 }
 
+/** Session keys for this page, per store, so a store that refuses writes still yields one signer. */
+const pageKeys = new WeakMap<Storage, Map<string, string>>();
+
 /** The session key that signs this wallet's vouchers; made on first use and kept in the store. */
 export function sessionSigner(address: `0x${string}`, store: Storage): ClientEvmSigner {
   const key = `${prefix(address)}.key`;
-  let pk = read(store, key);
+  let pk = read(store, key) ?? pageKeys.get(store)?.get(key);
   if (!pk || !/^0x[0-9a-f]{64}$/.test(pk)) {
     pk = generatePrivateKey();
     write(store, key, pk);
+if (!pageKeys.has(store)) pageKeys.set(store, new Map());
+pageKeys.get(store)!.set(key, pk);
   }
   const account = privateKeyToAccount(pk as `0x${string}`);
   return {
