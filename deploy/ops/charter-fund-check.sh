@@ -38,6 +38,12 @@ fi
 age=$(( $(date +%s) * 1000 - at ))
 list=$(jq -r '[.problems[] | "\(.key): \(.msg)"] | join("; ")' "$FILE" 2>/dev/null)
 
+if [ "$age" -lt "-$STALE_MS" ]; then
+  msg="the fund's last cycle is stamped $(( -age / 60000 )) minutes in the future (clock stepped back? docker logs charter-fund)"
+  echo "FAIL: $msg"
+  [ "$alert" = 1 ] && "$here/charter-alert.sh" fund fail "$title" "$msg"
+  exit 1
+fi
 if [ "$age" -gt "$STALE_MS" ]; then
   msg="the fund's last cycle was $(( age / 60000 )) minutes ago (docker logs charter-fund)${list:+; problems: $list}"
   echo "FAIL: $msg"
