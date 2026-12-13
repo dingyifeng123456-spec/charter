@@ -508,7 +508,7 @@ test('a pull that never landed is waited for, then not counted', async () => {
 test('a live grant clears the lapse clock, so the allowance can re-open after it', async () => {
   const r = rig();
   const { id, homeId } = r.door.home();
-  r.state.entries[id] = { creditMicro: '14000', lapsedSince: T0 - LAPSE_END_MS - 60_000 };
+  r.state.entries[id] = { allowanceId: id, creditMicro: '14000', lapsedSince: T0 - LAPSE_END_MS - 60_000 };
   r.door.homes.get(homeId)!.grantLive = true;
   await r.run();
   assert.equal(r.state.entries[id]?.lapsedSince, undefined, 'the grant cleared the pre-grant lapse clock');
