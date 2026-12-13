@@ -37,10 +37,13 @@ rc=0
 today=$(date -u +%Y-%m-%d)
 unpaid=0
 if [ -r "$DATA/door-ledger.json.unpaid" ]; then
-  unpaid=$(jq -r --arg d "$today" 'if .day == $d then .micro else "0" end' "$DATA/door-ledger.json.unpaid" 2>/dev/null || echo 0)
+  unpaid=$(jq -r --arg d "$today" 'if type == "object" and (.day | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.micro | type == "number" and . >= 0 and . == floor) then (if .day == $d then .micro else 0 end) else error end' "$DATA/door-ledger.json.unpaid" 2>/dev/null) || unpaid=invalid
 fi
 unpaid_msg="unpaid door spend today $unpaid micro-USDC of the 500000 cap"
-if [ "$unpaid" -ge "$UNPAID_MAX" ]; then
+if [ "$unpaid" = invalid ]; then
+  echo "FAIL: unpaid-spend file does not parse, so today's unpaid door spend is unknown"; rc=1
+  [ "$alert" = 1 ] && "$here/charter-alert.sh" unpaid fail "Charter door daily spend high" "unpaid-spend file does not parse, so today's unpaid door spend is unknown"
+elif [ "$unpaid" -ge "$UNPAID_MAX" ]; then
   echo "FAIL: $unpaid_msg, past $UNPAID_MAX: the door answers 503 capacity at 500000 until 00:00 UTC"; rc=1
   [ "$alert" = 1 ] && "$here/charter-alert.sh" unpaid fail "Charter door daily spend high" "$unpaid_msg, past $UNPAID_MAX. At 500000 the door refuses opens and ticks (503 capacity) until 00:00 UTC. Check the ledger for a renter running up free reads or losses."
 else
