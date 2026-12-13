@@ -169,11 +169,11 @@ export async function halt(deps: ResidentDeps, reason: string): Promise<void> {
     // best effort: haltPauseSeen stays false, so the next tick pauses again
   }
   if (announce) {
-try {
-await deps.tg.send(scrub(`resident halted: ${reason}. Nothing is sent until /resume.`));
-deps.store.update((s) => void (s.haltAnnounced = true));
-} catch {
-// left unannounced: the next tick retries the send
+    try {
+      await deps.tg.send(scrub(`resident halted: ${reason}. Nothing is sent until /resume.`));
+    deps.store.update((s) => { if (s.haltedAt !== undefined) s.haltAnnounced = true; });
+    } catch {
+      // left unannounced: the next tick retries the send
 }
 }
 }
