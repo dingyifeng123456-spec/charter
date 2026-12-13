@@ -75,4 +75,8 @@ run --alert >/dev/null
 jq 'map(select(.leaseId != "L-dead"))' "$T/data/door-ledger.json" > "$T/l" && mv "$T/l" "$T/data/door-ledger.json"
 run >/dev/null
 ls "$T"/state/home-ssh-h-dead.state "$T"/state/home-ssh-L-dead.* >/dev/null 2>&1 && { echo "FAIL state of a finished lease kept"; fail=1; } || echo "PASS state dropped"
+# a re-opened home keeps its alert state when its old lease is dropped
+echo "home h-ok 127.0.0.1 $OKP" > "$T/state/home-ssh-L-old2.cache"
+run >/dev/null
+[ ! -e "$T/state/home-ssh-L-old2.cache" ] && [ "$(cat "$T/state/home-ssh-h-ok.state" 2>/dev/null)" = ok ] && echo "PASS re-opened home state kept" || { echo "FAIL re-opened home state dropped"; fail=1; }
 exit $fail
