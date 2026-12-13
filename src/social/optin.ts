@@ -199,7 +199,7 @@ export async function handleOptin(deps: LoopDeps, m: Mention, parsed: ParsedOpti
   try {
     deps.selfOptins.update((s) => {
       const cur = s[subject.section][subject.key];
-      const mine = cur !== undefined && cur.handle.toLowerCase() === handle.toLowerCase();
+      const mine = cur !== undefined && cur.authorId === undefined && cur.handle.toLowerCase() === handle.toLowerCase();
       const sameAccount = cur !== undefined && cur.authorId !== undefined && cur.authorId === m.authorId;
       if (parsed.stop) {
         if (!mine && !sameAccount) outcome = 'stop from a handle that is not opted in';
