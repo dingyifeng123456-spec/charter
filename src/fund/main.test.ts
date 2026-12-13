@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Answer, DoorClient } from './door-client.js';
 import { usdcBalance } from './door-client.js';
-import { addSecrets, redact, grantsLeft, parseFundKey, parseArgs, readStops, runLoop, runOnce, statusReport, stopCommand, updateHealth } from './main.js';
+import { addSecrets, redact, grantsLeft, parseFundKey, parseArgs, readStops, runLoop, runOnce, takeLoopLock, statusReport, stopCommand, updateHealth } from './main.js';
 import { emptyState, loadState, saveState, type FundState } from './state.js';
 
 const hex = () => randomBytes(16).toString('hex');
@@ -319,4 +319,15 @@ test('CHARTER_GRANT_HOMES_PER_HOST: default 2, 0 is allowed, junk is refused', a
   assert.throws(() => grantHomesPerHost({ CHARTER_GRANT_HOMES_PER_HOST: 'lots' }));
   assert.throws(() => grantHomesPerHost({ CHARTER_GRANT_HOMES_PER_HOST: '-1' }));
   assert.throws(() => grantHomesPerHost({ CHARTER_GRANT_HOMES_PER_HOST: '1.5' }));
+});
+test('a second fund loop on the same data dir is refused until the first releases', () => {
+  const d = dir();
+  const first = takeLoopLock(d, { pid: 111, host: 'h', startedAt: T0, now: () => T0, alive: () => true });
+  assert.throws(
+    () => takeLoopLock(d, { pid: 222, host: 'h', startedAt: T0, now: () => T0, alive: () => true }),
+    /another fund loop holds/,
+  );
+  first.release();
+  const second = takeLoopLock(d, { pid: 222, host: 'h', startedAt: T0, now: () => T0, alive: () => true });
+  second.release();
 });
