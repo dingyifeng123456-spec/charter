@@ -356,3 +356,32 @@ test('residents remove <homeId> removes it and says so; a bad id prints the usag
   assert.equal(residentsCommand(['list'], {}, (m) => out.push(m)), 2);
   assert.equal(out.at(-1), 'CHARTER_DATA_DIR is required');
 });
+test('checkResidents does not write a card failure onto a home that relisted during its card fetch', async () => {
+  const store = new ResidentStore();
+  store.put(entry(1));
+  const p = pass(store, {
+    fetchCard: async () => {
+      store.put({ ...entry(1), leaseId: 'lease-2', listedAt: NOW + 1 });
+      return card({ payTo: '0x' + '11'.repeat(20) });
+    },
+  });
+  await p.run();
+  assert.equal(store.get(entry(1).homeId)?.leaseId, 'lease-2');
+  assert.equal(store.get(entry(1).homeId)?.cardFailingSince, undefined);
+});
+
+test('checkResidents skips a home that relisted while an earlier home was being checked', async () => {
+  const store = new ResidentStore();
+  store.put(entry(1));
+  store.put(entry(2));
+  const p = pass(store, {
+    now: NOW + HOUR,
+    fetchCard: async (u) => {
+      if (u.startsWith(entry(1).web)) store.put({ ...entry(2), leaseId: 'lease-9', listedAt: NOW + HOUR });
+      return card({ payTo: WALLET });
+    },
+  });
+  await p.run();
+  assert.equal(store.get(entry(2).homeId)?.leaseId, 'lease-9');
+  assert.equal(store.get(entry(2).homeId)?.cardSeenAt, NOW);
+});
