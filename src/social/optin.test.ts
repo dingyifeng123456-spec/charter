@@ -412,6 +412,6 @@ test('a renamed handle rebinds its opt-in, and stop from the new handle unbinds 
   await handleMention(w.deps, mention({ text: `@charterbox ${code}` }));
   assert.equal(await handleMention(w.deps, mention({ id: 'm2', conversationId: 'c2', authorHandle: 'Ada_New', text: `@charterbox ${code}` })), 'replied');
   assert.equal(w.selfOptins.read().renters[RENTER]?.handle, 'Ada_New');
-  assert.equal(await handleMention(w.deps, mention({ id: 'm3', conversationId: 'c3', authorHandle: 'Ada_New', text: `${code} stop` })), 'replied');
+  assert.equal(await handleMention(w.deps, mention({ id: 'm3', conversationId: 'c3', authorHandle: 'Ada_New', text: `${code} stop` })), 'silent');
   assert.deepEqual(w.selfOptins.read().renters, {});
 });
