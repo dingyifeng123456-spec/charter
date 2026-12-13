@@ -210,7 +210,7 @@ export async function handleOptin(deps: LoopDeps, m: Mention, parsed: ParsedOpti
       } else if (mine) {
         if (cur.authorId === undefined) cur.authorId = m.authorId;
         outcome = 'already opted in';
-      } else if (sameAccount) {
+      } else if (sameAccount && cur.handle.toLowerCase() === handle.toLowerCase()) { outcome = 'already opted in'; } else if (sameAccount) {
         s[subject.section][subject.key] = { handle, at: now, mentionId: m.id, authorId: m.authorId };
         outcome = 'bound';
       } else if (cur !== undefined) outcome = 'already bound to another handle';
