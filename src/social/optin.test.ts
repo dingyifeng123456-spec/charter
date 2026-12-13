@@ -284,7 +284,7 @@ test('a grantee opts in with the grant code and is bound by grant id; the code o
   assert.equal(await handleMention(w.deps, mention({ text: w.door.codeFor('lease', 'L1') })), 'skipped');
   assert.ok(w.state.get().log.some((r) => /a grant lease/.test(r.text)));
   assert.equal(await handleMention(w.deps, mention({ id: 'm2', conversationId: 'c2', text: w.door.codeFor('grant', 'G1') })), 'replied');
-  assert.deepEqual(w.selfOptins.read().grants, { g1: { handle: 'Ada_X', at: NOW, mentionId: 'm2' } });
+  assert.deepEqual(w.selfOptins.read().grants, { g1: { handle: 'Ada_X', at: NOW, mentionId: 'm2', authorId: 'a1' } });
   assert.ok(w.sent.some((t) => t.includes('named as a grantee (G1)') || t.includes('named as a grantee (g1)')));
   const src = readSources(w.dataDir) as Sources;
   assert.deepEqual(subjectOf({ id: 'e', kind: 'grant_approved', at: NOW, grantId: 'G1' } as SocialEvent, src, w.deps.files().optins), { named: true, name: 'Ada_X', handle: 'Ada_X' });
@@ -307,7 +307,7 @@ test('a host is bound only when its own offer names the posting handle', async (
   }
   const w = world({ hosts: [host('ada_x')] });
   assert.equal(await handleMention(w.deps, mention(post)), 'replied');
-  assert.deepEqual(w.selfOptins.read().hosts, { [HOST_ID]: { handle: 'Ada_X', at: NOW, mentionId: 'm1' } });
+  assert.deepEqual(w.selfOptins.read().hosts, { [HOST_ID]: { handle: 'Ada_X', at: NOW, mentionId: 'm1', authorId: 'a1' } });
   assert.equal(await handleMention(w.deps, mention({ id: 'm2', conversationId: 'c2', text: `${post.text} stop` })), 'replied');
   assert.deepEqual(w.selfOptins.read().hosts, {});
 });
@@ -412,6 +412,6 @@ test('a renamed handle rebinds its opt-in, and stop from the new handle unbinds 
   await handleMention(w.deps, mention({ text: `@charterbox ${code}` }));
   assert.equal(await handleMention(w.deps, mention({ id: 'm2', conversationId: 'c2', authorHandle: 'Ada_New', text: `@charterbox ${code}` })), 'replied');
   assert.equal(w.selfOptins.read().renters[RENTER]?.handle, 'Ada_New');
-  assert.equal(await handleMention(w.deps, mention({ id: 'm3', conversationId: 'c3', authorHandle: 'Ada_New', text: `@charterbox ${code} stop` })), 'replied');
+  assert.equal(await handleMention(w.deps, mention({ id: 'm3', conversationId: 'c3', authorHandle: 'Ada_New', text: `${code} stop` })), 'replied');
   assert.deepEqual(w.selfOptins.read().renters, {});
 });
