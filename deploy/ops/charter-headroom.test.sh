@@ -50,5 +50,17 @@ out=$(run); rc=$?
 [ "$rc" = 0 ] && echo "PASS exit 0 without unpaid file" || { echo "FAIL exit $rc without unpaid file"; echo "$out"; fails=1; }
 expect '^ok: unpaid door spend today 0 micro-USDC' "$out"
 
+# 5. An unpaid file that does not parse: exit 1, FAIL, never ok.
+echo '{"day":"$today","micro":' > "$T/data/door-ledger.json.unpaid"
+out=$(run); rc=$?
+[ "$rc" = 1 ] && echo "PASS exit 1 on unparseable unpaid file" || { echo "FAIL exit $rc on unparseable unpaid file"; echo "$out"; fails=1; }
+expect '^FAIL: unpaid-spend file does not parse' "$out"
+
+# 6. A well-formed file for another day still counts as 0 for today.
+echo '{"day":"2000-01-01","micro":450000}' > "$T/data/door-ledger.json.unpaid"
+out=$(run); rc=$?
+[ "$rc" = 0 ] && echo "PASS exit 0 on other-day unpaid file" || { echo "FAIL exit $rc on other-day unpaid file"; echo "$out"; fails=1; }
+expect '^ok: unpaid door spend today 0 micro-USDC' "$out"
+
 echo
 if [ "$fails" = 0 ]; then echo "ok"; else echo "FAILED"; exit 1; fi
