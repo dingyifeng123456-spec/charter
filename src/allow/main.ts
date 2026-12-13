@@ -12,7 +12,7 @@ import { doorClient, type DoorClient } from '../fund/door-client.js';
 import { MAX_TICK_MICRO } from '../fund/paymaster.js';
 import { cycle, type BillerDeps } from './biller.js';
 import { baseChain, type Chain } from './chain.js';
-import { LOCK_BEAT_MS, takeLock } from './lock.js';
+import { LOCK_BEAT_MS, takeLock } from '../loop-lock.js';
 import { emptyState, loadState, saveState, type AllowState } from './state.js';
 
 export const CYCLE_MS = 60_000;
