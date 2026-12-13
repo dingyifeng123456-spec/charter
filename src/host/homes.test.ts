@@ -176,14 +176,14 @@ test('attachDisk throws attach_failed on a failed or unparseable losetup', async
   await assert.rejects(attachDisk(j.exec, '/h/disk.img'), (e: unknown) => e instanceof HomeError && e.code === 'attach_failed');
 });
 
-test('detachDisk runs losetup -d and ignores errors', async () => {
-  const f = fake(() => ({ code: 1, stderr: 'busy' }));
+test('detachDisk runs losetup -d and ignores an already-detached device', async () => {
+  const f = fake(() => ({ code: 1, stderr: 'losetup: /dev/loop2: No such device' }));
   await detachDisk(f.exec, '/dev/loop2');
   assert.deepEqual(f.calls[0]!.args, ['-d', '/dev/loop2']);
 });
 
-test('removeVolume forces removal and ignores errors', async () => {
-  const f = fake(() => ({ code: 1, stderr: 'gone' }));
+test('removeVolume forces removal and ignores an already-gone volume', async () => {
+  const f = fake(() => ({ code: 1, stderr: 'Error: no such volume: v' }));
   await removeVolume(f.exec, 'v');
   assert.deepEqual(f.calls[0]!.args, ['volume', 'rm', '-f', 'v']);
 });
