@@ -403,7 +403,11 @@ export async function weeklyTick(deps: LoopDeps): Promise<void> {
   }
 
   if (hour >= REPORT_HOUR && !s.week.reportSent) {
-    await tell(deps.tg, weeklyReport(s, now, week, deps.cfg));
+    try {
+      await deps.tg.send(weeklyReport(s, now, week, deps.cfg));
+    } catch {
+      return; // Not marked sent: the next tick retries within the same week.
+    }
     deps.state.update((st) => void (st.week.reportSent = true));
   }
 
