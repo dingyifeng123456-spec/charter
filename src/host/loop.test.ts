@@ -828,3 +828,16 @@ test('a failed container stop is retried on the next window tick until it succee
   assert.deepEqual(stops, ['l-stop']);
   assert.equal(stopRetry.size, 0);
 });
+test('a failed stop survives a host restart: reconcile retries it from the persisted marker', async () => {
+  const store = new LeaseStore();
+  store.put(lease({ id: 'l-stop', state: 'running', paidThrough: T0 - 60_000, bootedAt: T0 - 90_000 }));
+  let attempts = 0;
+  const { r, stops } = fakeRunner({ stop: async (id) => { attempts++; if (attempts === 1) throw new RunnerError('stop_failed', 'rm failed'); stops.push(id); } });
+  await windowTick({ store, runner: r, now: () => T0, maxHomes: 1, stopRetry: new Set() });
+  assert.equal(store.get('l-stop')!.state, 'closed');
+  assert.equal(store.get('l-stop')!.stopPending, true, 'the pending stop is persisted with the lease');
+  // Restart: a fresh process has an empty retry set; reconcile must still stop it.
+  await reconcile({ store, runner: r, now: () => T0, stopRetry: new Set() });
+  assert.deepEqual(stops, ['l-stop']);
+  assert.equal(store.get('l-stop')!.stopPending, undefined);
+});

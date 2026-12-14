@@ -68,6 +68,12 @@ export interface Lease {
    */
   tickPrice?: string;
   closedReason?: CloseReason;
+  /**
+   * Set when the lease closed but its container stop has not succeeded yet
+   * (refused, or the host died before trying). Persisted with the lease so a
+   * restart retries the stop instead of leaking an unpaid container.
+   */
+  stopPending?: boolean;
   outputParts?: number;
   /** Home lease only: the id of the persistent home (from the key set), so a later lease finds the same disk. */
   homeId?: string;

@@ -94,9 +94,14 @@ export function openHandler(deps: HostDeps): express.RequestHandler {
     const fail = async (error: string, stop: boolean, detail: string = error) => {
       deps.log?.(`open ${leaseId} boot failed: ${detail}`);
       const cur = store.get(leaseId)!;
-      const closed = onBootFailed(cur);
+      const closed = stop ? { ...onBootFailed(cur), stopPending: true } : onBootFailed(cur);
       if (closed !== cur) store.put(closed);
-      if (stop) await runner.stop(leaseId).catch(() => undefined);
+      if (stop) {
+        // A refused stop keeps its marker: reconcile retries it after a restart.
+        const stopped = await runner.stop(leaseId).then(() => true, () => false);
+        if (stopped) store.put({ ...store.get(leaseId)!, stopPending: undefined });
+        else deps.stopRetry?.add(leaseId);
+      }
       res.json({ leaseId, state: 'closed', closedReason: 'boot_failed', error });
     };
 

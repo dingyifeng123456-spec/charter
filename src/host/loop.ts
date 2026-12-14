@@ -170,16 +170,22 @@ async function tendHome(deps: LoopDeps, l: Lease): Promise<void> {
 }
 
 function close(deps: LoopDeps, l: Lease, reason: NonNullable<Lease['closedReason']>): Lease {
-  const closed: Lease = { ...l, state: 'closed', closedReason: reason };
+  // stopPending from the moment of closing: if the host dies before the stop
+  // lands, the marker survives in the store and reconcile retries it.
+  const closed: Lease = { ...l, state: 'closed', closedReason: reason, stopPending: true };
   deps.store.put(closed);
   return closed;
 }
 
 async function stop(deps: LoopDeps, id: string): Promise<void> {
   try {
-    await deps.runner.stop(id); deps.stopRetry?.delete(id);
+    await deps.runner.stop(id);
+    deps.stopRetry?.delete(id);
+    const cur = deps.store.get(id);
+    if (cur?.stopPending) deps.store.put({ ...cur, stopPending: undefined });
   } catch (e) {
-    deps.stopRetry?.add(id); deps.log?.(`stop ${id} failed; will retry: ${String(e)}`);
+    deps.stopRetry?.add(id);
+    deps.log?.(`stop ${id} failed; will retry: ${String(e)}`);
   }
 }
 
@@ -231,7 +237,7 @@ export async function windowTick(deps: LoopDeps): Promise<void> {
     const now = deps.now();
     if (l.state === 'booting') {
       if (now > l.createdAt + BOOT_TIMEOUT_MS) {
-        const failed = onBootFailed(l);
+        const failed = { ...onBootFailed(l), stopPending: true };
         deps.store.put(failed);
         await stop(deps, id);
         if (isHome(failed)) await releaseHome(deps, failed, now);
@@ -268,7 +274,12 @@ export async function reconcile(deps: LoopDeps): Promise<void> {
     return;
   }
   for (const l of deps.store.all()) {
-    if (!isLive(l)) continue;
+    if (!isLive(l)) {
+      // A lease closed before the restart whose container stop never landed:
+      // the in-memory retry set is gone, so the persisted marker drives it.
+      if (l.state === 'closed' && l.stopPending) await stop(deps, l.id);
+      continue;
+    }
     let alive: boolean;
     try {
       alive = await deps.runner.alive(l.id);
