@@ -126,7 +126,9 @@ for c in "$STATE"/home-ssh-*.cache "$STATE"/home-ssh-*.hid; do
   id="${c##*/home-ssh-}"; id="${id%.*}"
   [ -n "${seen[$id]:-}" ] && continue
   case "$c" in *.hid) read -r hid < "$c" ;; *) read -r _ hid _ < "$c" ;; esac
-  [ -n "${hid:-}" ] && [ -n "${seen_hid[$hid]:-}" ] || rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
+  if [ -n "${hid:-}" ] && [ -z "${seen_hid[$hid]:-}" ]; then
+    rm -f "$STATE/home-ssh-$hid.state" "$STATE/home-ssh-$hid.state.since" "$STATE/home-ssh-$hid.state.alerted"
+  fi
   rm -f "$STATE/home-ssh-$id.cache" "$STATE/home-ssh-$id.hid" "$STATE/home-ssh-$id.miss"
 done
 exit 0
