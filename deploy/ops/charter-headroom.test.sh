@@ -16,14 +16,14 @@ expect() { if grep -q "$1" <<<"$2"; then echo "PASS $1"; else echo "FAIL missing
 expect_absent() { if grep -q "$1" <<<"$2"; then echo "FAIL unexpected: $1"; echo "$2"; fails=1; else echo "PASS absent: $1"; fi; }
 
 # 1. No channel files at all, small unpaid spend: exit 0, unpaid ok, no headroom.
-echo "{\"day\":\"$today\",\"micro\":1000}" > "$T/data/door-ledger.json.unpaid"
+echo "{\"day\":\"$today\",\"micro\":\"1000\"}" > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 0 ] && echo "PASS exit 0 without channel files" || { echo "FAIL exit $rc without channel files"; echo "$out"; fails=1; }
 expect '^ok: unpaid door spend today 1000 micro-USDC' "$out"
 expect_absent 'headroom' "$out"
 
 # 2. Unpaid spend past the cap: exit 1, unpaid FAIL, still no headroom.
-echo "{\"day\":\"$today\",\"micro\":450000}" > "$T/data/door-ledger.json.unpaid"
+echo "{\"day\":\"$today\",\"micro\":\"450000\"}" > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 1 ] && echo "PASS exit 1 on unpaid past cap" || { echo "FAIL exit $rc on unpaid past cap"; echo "$out"; fails=1; }
 expect '^FAIL: unpaid door spend today 450000 micro-USDC' "$out"
@@ -38,7 +38,7 @@ out=$(run --alert); rc=$?
 # the half is gone, not merely skipped when the files are missing.
 echo '{"chan1":{"channelId":"chan1","depositTotal":2000000}}' > "$T/data/channels.peers.json"
 echo '{"chan1":{"signedCeiling":100000}}' > "$T/data/channels.json"
-echo "{\"day\":\"$today\",\"micro\":1000}" > "$T/data/door-ledger.json.unpaid"
+echo "{\"day\":\"$today\",\"micro\":\"1000\"}" > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 0 ] && echo "PASS exit 0 with stale channel files" || { echo "FAIL exit $rc with stale channel files"; echo "$out"; fails=1; }
 expect_absent 'headroom' "$out"
@@ -57,25 +57,19 @@ out=$(run); rc=$?
 expect '^FAIL: unpaid-spend file does not parse' "$out"
 
 # 6. A well-formed file for another day still counts as 0 for today.
-echo '{"day":"2000-01-01","micro":450000}' > "$T/data/door-ledger.json.unpaid"
+echo '{"day":"2000-01-01","micro":"450000"}' > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 0 ] && echo "PASS exit 0 on other-day unpaid file" || { echo "FAIL exit $rc on other-day unpaid file"; echo "$out"; fails=1; }
 expect '^ok: unpaid door spend today 0 micro-USDC' "$out"
 
-# 7. The real ledger format: the door writes micro as a decimal string.
-echo "{\"day\":\"$today\",\"micro\":\"450000\"}" > "$T/data/door-ledger.json.unpaid"
-out=$(run); rc=$?
-[ "$rc" = 1 ] && echo "PASS exit 1 on string-micro unpaid past cap" || { echo "FAIL exit $rc on string-micro unpaid file"; echo "$out"; fails=1; }
-expect '^FAIL: unpaid door spend today 450000 micro-USDC' "$out"
-
-# 8. An empty unpaid file is unknown spend, never ok.
+# 7. An empty unpaid file (crash mid-write) is unknown spend, not zero.
 : > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 1 ] && echo "PASS exit 1 on empty unpaid file" || { echo "FAIL exit $rc on empty unpaid file"; echo "$out"; fails=1; }
 expect '^FAIL: unpaid-spend file does not parse' "$out"
 
-# 9. Two JSON documents in one file are unknown spend, never ok.
-printf '{"day":"%s","micro":"1"}\n{"day":"%s","micro":"2"}\n' "$today" "$today" > "$T/data/door-ledger.json.unpaid"
+# 8. Several JSON documents in one file are likewise unknown spend.
+printf '{"day":"%s","micro":"1000"}\n{"day":"%s","micro":"450000"}\n' "$today" "$today" > "$T/data/door-ledger.json.unpaid"
 out=$(run); rc=$?
 [ "$rc" = 1 ] && echo "PASS exit 1 on multi-document unpaid file" || { echo "FAIL exit $rc on multi-document unpaid file"; echo "$out"; fails=1; }
 expect '^FAIL: unpaid-spend file does not parse' "$out"
