@@ -172,12 +172,20 @@ async function main(argv: string[]): Promise<number> {
   console.log(`charter-host listening on 127.0.0.1:${cfg.port} as ${cfg.hostUrl}, paid to ${cfg.payTo}, door ${cfg.doorUrl}`);
 
   await new Promise<void>((resolve) => {
+    let stopping = false;
     const stopAll = () => {
+      // A second signal must not re-enter: a second drain resolves at once and
+      // would exit over the tick the first drain is waiting for.
+      if (stopping) return;
+      stopping = true;
       timers.forEach(clearInterval);
       watch.stop();
       registrar.stop();
       void claims.stop();
-      void Promise.all([drainServer(server), web ? drainServer(web) : Promise.resolve(true)]).then(() => resolve());
+      void Promise.all([drainServer(server), web ? drainServer(web) : Promise.resolve(true)]).then((drained) => {
+        if (drained.includes(false)) console.error('charter-host: drain bound reached; in-flight requests were cut');
+        resolve();
+      });
     };
     process.once('SIGINT', stopAll);
     process.once('SIGTERM', stopAll);

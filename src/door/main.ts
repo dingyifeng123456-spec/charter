@@ -368,9 +368,20 @@ async function main(): Promise<void> {
   setInterval(() => residentsPass(), 3_600_000).unref();
   setTimeout(() => residentsPass(true), 60_000).unref();
   await new Promise<void>((resolve) => {
+    let stopping = false;
     const stop = async () => {
+      // SIGINT then SIGTERM (or the reverse) must not re-enter: a second drain
+      // resolves at once and would exit over the tick the first is waiting for.
+      if (stopping) return;
+      stopping = true;
       stopSweep();
       clearInterval(opsTimer);
+      // Stop intake at signal time and drain in parallel with the payout wait:
+      // waiting first would keep accepting paid ticks for up to 130 s, then add
+      // the 60 s drain on top, past the deploy stop grace.
+      const draining = drainServer(server).then((drained) => {
+        if (!drained) console.error('charter-door: drain bound reached; in-flight requests were cut');
+      });
       // A deploy restart must not kill a payout send mid-flight: wait for the run (its receipt wait is 120 s).
       if (payouts.busy()) {
         console.log('charter-door: referral payout run in flight; waiting up to 130 s before stopping');
@@ -380,7 +391,7 @@ async function main(): Promise<void> {
       stopProbes();
       stopReaper();
       void claims.stop();
-      void drainServer(server).then(() => resolve());
+      void draining.then(() => resolve());
     };
     process.once('SIGINT', () => void stop());
     process.once('SIGTERM', () => void stop());

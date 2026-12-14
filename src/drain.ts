@@ -7,15 +7,19 @@
  * this so a paid tick already running finishes settlement and booking
  * instead of being cut off by process exit.
  */
-export function drainServer(
-  server: {
-    close: (callback?: (err?: Error) => void) => unknown;
-    closeIdleConnections?: () => void;
-    closeAllConnections?: () => void;
-  },
-  timeoutMs = 60_000,
-): Promise<boolean> {
-  return new Promise((resolve) => {
+type Drainable = {
+  close: (callback?: (err?: Error) => void) => unknown;
+  closeIdleConnections?: () => void;
+  closeAllConnections?: () => void;
+};
+
+/** One drain per server: a second signal re-entering shutdown gets the same wait, not a second close. */
+const draining = new WeakMap<Drainable, Promise<boolean>>();
+
+export function drainServer(server: Drainable, timeoutMs = 60_000): Promise<boolean> {
+  const existing = draining.get(server);
+  if (existing) return existing;
+  const drain = new Promise<boolean>((resolve) => {
     let settled = false;
     const finish = (drained: boolean) => {
       if (settled) return;
@@ -44,4 +48,6 @@ export function drainServer(
       // Idle close is an optimisation; the bound still applies.
     }
   });
+  draining.set(server, drain);
+  return drain;
 }

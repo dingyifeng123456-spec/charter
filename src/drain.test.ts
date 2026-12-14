@@ -44,3 +44,23 @@ test('drainServer resolves at once for an idle server', async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   assert.equal(await drainServer(server, 5_000), true);
 });
+
+test('a second drainServer on an already-draining server shares the first drain', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const server = createServer(async (_req, res) => {
+    await gate;
+    res.end('settled');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address() as { port: number };
+  const response = fetch(`http://127.0.0.1:${address.port}/tick`).then((r) => r.text());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const first = drainServer(server, 5_000);
+  // A second signal re-entering shutdown shares the first drain instead of
+  // closing again and reporting drained over the in-flight request.
+  assert.equal(drainServer(server, 5_000), first);
+  release();
+  assert.equal(await response, 'settled');
+  assert.equal(await first, true);
+});
