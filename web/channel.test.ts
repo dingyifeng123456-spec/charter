@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { channelStorage, channelSummary, depositFor, MIN_DEPOSIT, readChannels, sessionSigner } from './channel.js';
+import { channelStorage, channelSummary, depositFor, forgetChannels, MIN_DEPOSIT, readChannels, sessionSigner } from './channel.js';
 
 /** The part of localStorage the page uses. */
 function memoryStore(): Storage {
@@ -66,4 +66,28 @@ test('readChannels and channelSummary: deposited, owed (charged minus claimed) a
   assert.equal(channelSummary(readChannels(B, store))?.balance, 999n);
   assert.equal(channelSummary([]), undefined);
   assert.deepEqual(channelSummary([{ chargedCumulativeAmount: '50', balance: '10' }]), { channels: 1, balance: 10n, owed: 50n, back: 0n }, 'never negative');
+});
+
+test('a write-refusing store: channel records live for the page, readChannels sees them, forgetChannels drops them', async () => {
+  const inner = memoryStore();
+  const refusing = { ...inner, get length() { return inner.length; }, key: (i: number) => inner.key(i), getItem: (k: string) => inner.getItem(k), removeItem: (k: string) => inner.removeItem(k), setItem: () => { throw new Error('quota'); } } as Storage;
+  const id = '0x' + 'c1'.repeat(32);
+  await channelStorage(A, refusing).set(id, { balance: '100000', chargedCumulativeAmount: '5000' });
+  assert.deepEqual(await channelStorage(A, refusing).get(id), { balance: '100000', chargedCumulativeAmount: '5000' }, 'the next tick reads the page-held record');
+  assert.equal(readChannels(A, refusing).length, 1, 'the summary sees the page-held channel');
+  forgetChannels(A, refusing);
+  assert.equal(await channelStorage(A, refusing).get(id), undefined, 'forget drops the page-held record');
+  assert.equal(readChannels(A, refusing).length, 0);
+});
+
+test('sessionSigner: a key read from a working store is kept for the page if storage later refuses', () => {
+  const inner = memoryStore();
+  let broken = false;
+  const store = { ...inner, get length() { return inner.length; }, key: (i: number) => inner.key(i),
+    getItem: (k: string) => { if (broken) throw new Error('denied'); return inner.getItem(k); },
+    removeItem: (k: string) => inner.removeItem(k),
+    setItem: (k: string, v: string) => { if (broken) throw new Error('denied'); inner.setItem(k, v); } } as Storage;
+  const first = sessionSigner(A, store);
+  broken = true;
+  assert.equal(sessionSigner(A, store).address, first.address, 'no fresh key, so no new channel or deposit');
 });

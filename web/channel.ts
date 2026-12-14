@@ -25,9 +25,19 @@ export function depositFor(tickPrice: bigint, minimum: bigint): bigint {
 
 const prefix = (address: string) => `charter.x402.${address.toLowerCase()}`;
 
-const pageFallback = new WeakMap<Storage, Map<string, string>>(); function read(store: Storage, key: string): string | undefined {
+/**
+ * Page-lifetime records for a store that refuses writes (private mode, quota):
+ * a value the store would not take is held here, per store, so the next tick
+ * reads it back instead of depositing anew. A later successful write to the
+ * store supersedes the held copy.
+ */
+const pageFallback = new WeakMap<Storage, Map<string, string>>();
+
+function read(store: Storage, key: string): string | undefined {
+  const held = pageFallback.get(store)?.get(key);
+  if (held !== undefined) return held;
   try {
-    return pageFallback.get(store)?.get(key) ?? store.getItem(key) ?? undefined;
+    return store.getItem(key) ?? undefined;
   } catch {
     return undefined;
   }
@@ -36,10 +46,31 @@ const pageFallback = new WeakMap<Storage, Map<string, string>>(); function read(
 function write(store: Storage, key: string, value: string | undefined): void {
   try {
     if (value === undefined) store.removeItem(key);
-    else store.setItem(key, value); pageFallback.get(store)?.delete(key);
+    else store.setItem(key, value);
+    pageFallback.get(store)?.delete(key);
   } catch {
-    const held = pageFallback.get(store) ?? new Map<string, string>(); pageFallback.set(store, held); if (value === undefined) held.delete(key); else held.set(key, value);
+    const held = pageFallback.get(store) ?? new Map<string, string>();
+    pageFallback.set(store, held);
+    if (value === undefined) held.delete(key);
+    else held.set(key, value);
   }
+}
+
+/** Every key under `head`, from the store and from the page fallback alike. */
+function keysUnder(store: Storage, head: string): string[] {
+  const keys = new Set<string>();
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k && k.startsWith(head)) keys.add(k);
+    }
+  } catch {
+    // A store that refuses enumeration still has its page-held records below.
+  }
+  for (const k of pageFallback.get(store)?.keys() ?? []) {
+    if (k.startsWith(head)) keys.add(k);
+  }
+  return [...keys];
 }
 
 /** Session keys for this page, per store, so a store that refuses writes still yields one signer. */
@@ -52,9 +83,11 @@ export function sessionSigner(address: `0x${string}`, store: Storage): ClientEvm
   if (!pk || !/^0x[0-9a-f]{64}$/.test(pk)) {
     pk = generatePrivateKey();
     write(store, key, pk);
-if (!pageKeys.has(store)) pageKeys.set(store, new Map());
-pageKeys.get(store)!.set(key, pk);
   }
+  // Cache a key read from the store too: if storage starts refusing later in
+  // the page's life, the signer (and its channel) stays the same.
+  if (!pageKeys.has(store)) pageKeys.set(store, new Map());
+  pageKeys.get(store)!.set(key, pk);
   const account = privateKeyToAccount(pk as `0x${string}`);
   return {
     address: account.address,
@@ -90,38 +123,23 @@ export function channelStorage(address: `0x${string}`, store: Storage): ClientCh
  * channel from chain and carries on from there.
  */
 export function forgetChannels(address: `0x${string}`, store: Storage): void {
-  const head = `${prefix(address)}.ch.`;
-  const keys: string[] = [];
-  try {
-    for (let i = 0; i < store.length; i++) {
-      const k = store.key(i);
-      if (k && k.startsWith(head)) keys.push(k);
-    }
-  } catch {
-    return;
-  }
-  for (const k of keys) write(store, k, undefined);
+  // Page-held records too: a channel that only ever landed in the fallback is
+  // exactly the stale record the chain-rebuild retry means to drop.
+  for (const k of keysUnder(store, `${prefix(address)}.ch.`)) write(store, k, undefined);
 }
 
 /** This wallet's stored channel records (unreadable ones skipped). */
 export function readChannels(address: `0x${string}`, store: Storage): BatchSettlementClientContext[] {
-  const head = `${prefix(address)}.ch.`;
   const out: BatchSettlementClientContext[] = [];
-  try {
-    for (let i = 0; i < store.length; i++) {
-      const k = store.key(i);
-      if (!k || !k.startsWith(head)) continue;
-      const raw = read(store, k);
-      if (!raw) continue;
-      try {
-        const c = JSON.parse(raw) as BatchSettlementClientContext;
-        if (c && typeof c === 'object') out.push(c);
-      } catch {
-        // Not a record.
-      }
+  for (const k of keysUnder(store, `${prefix(address)}.ch.`)) {
+    const raw = read(store, k);
+    if (!raw) continue;
+    try {
+      const c = JSON.parse(raw) as BatchSettlementClientContext;
+      if (c && typeof c === 'object') out.push(c);
+    } catch {
+      // Not a record.
     }
-  } catch {
-    return out;
   }
   return out;
 }
