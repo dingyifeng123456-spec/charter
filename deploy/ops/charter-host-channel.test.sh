@@ -38,12 +38,12 @@ case_body() {
     echo "FAIL $4 (exit $rc): $out"; fails=1
   fi
 }
-case_body '[{"id":"host-1","collateral":1000000,"watermark":100000,"landed":0}]' 0 '^ok:' 'healthy channel ok'
+case_body '[{"id":"host-1","collateral":1000000,"watermark":100000,"landed":0,"status":"open"}]' 0 '^ok:' 'healthy channel ok'
 case_body 'not json' 1 'malformed channel list' 'non-JSON body is a failed read'
 case_body '{"error":"x"}' 1 'malformed channel list' 'non-array body is a failed read'
-case_body '[{"id":"host-1","collateral":1000000.5,"watermark":0,"landed":0}]' 1 'malformed channel list' 'fractional micro is a failed read'
-case_body '[{"id":"host-1","collateral":2000000000000000,"watermark":0,"landed":0}]' 1 'malformed channel list' 'oversized micro is a failed read'
-case_body '[{"id":"host-1","collateral":-1,"watermark":0,"landed":0}]' 1 'malformed channel list' 'negative micro is a failed read'
-case_body '[]' 1 'host channel closed' 'empty list still alerts closed'
+case_body '[{"id":"host-1","collateral":1000000.5,"watermark":0,"landed":0,"status":"open"}]' 1 'malformed channel list' 'fractional micro is a failed read'
+case_body '[{"id":"host-1","collateral":2000000000000000,"watermark":0,"landed":0,"status":"open"}]' 1 'malformed channel list' 'oversized micro is a failed read'
+case_body '[{"id":"host-1","collateral":-1,"watermark":0,"landed":0,"status":"open"}]' 1 'malformed channel list' 'negative micro is a failed read'
+case_body '[]' 1 'is not in the edge' 'empty list still alerts closed'
 if [ "$fails" = 0 ]; then echo "all host-channel tests passed"; else echo "host-channel tests FAILED"; fi
 exit "$fails"
