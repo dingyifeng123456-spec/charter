@@ -340,7 +340,10 @@ export function dockerRunner(opts: {
 
   async function detachAttached(h: HomeRunnerOpts, disk: string): Promise<void> {
     const j = await h.tools.losetup(['-j', disk], {});
-    if (j.code !== 0) throw new HomeError('detach_failed', j.stderr.trim() || `losetup -j exit ${j.code}`); const dev = loopDevice(j.stdout);
+    // A disk already gone is already detached: a retry must still drop the record.
+    if (j.code !== 0 && /no such file/i.test(j.stderr)) return;
+    if (j.code !== 0) throw new HomeError('detach_failed', j.stderr.trim() || `losetup -j exit ${j.code}`);
+    const dev = loopDevice(j.stdout);
     if (dev) await detachDisk(h.tools.losetup, dev);
   }
 

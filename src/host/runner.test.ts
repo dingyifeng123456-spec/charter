@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdtemp, mkdir, readdir, readFile, writeFile, stat, symlink } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, readdir, readFile, rm, writeFile, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Exec } from '../exec.js';
@@ -396,6 +396,8 @@ async function homeSetup(free = 10 * GIB, mkfsCode: () => number = () => 0, rmGa
     loopLog.push(`losetup ${args.join(' ')}`);
     const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
     if (args[0] === '-j') {
+      // Like the real losetup, querying a missing image file fails.
+      try { await access(args[1]!); } catch { return { code: 1, stdout: '', stderr: `losetup: ${args[1]}: failed to use device: No such file or directory\n` }; }
       const dev = loops.get(args[1]!);
       return ok(dev ? `${dev}: [2049]:12 (${args[1]})\n` : '');
     }
@@ -858,6 +860,14 @@ test('removeHome retires the onion, removes the volume, the directory and the re
   await assert.rejects(access(join(t.homesDir, HOME_ID)));
   assert.equal(t.homes.get(HOME_ID), undefined);
   await t.r.removeHome(HOME_ID);
+});
+
+test('removeHome completes when the disk is already gone, so a retry can drop the record', async () => {
+  const t = await homeSetup();
+  await t.r.ensureHome(HOME_ID);
+  await rm(join(t.homesDir, HOME_ID), { recursive: true, force: true });
+  await t.r.removeHome(HOME_ID);
+  assert.equal(t.homes.get(HOME_ID), undefined);
 });
 
 test('an ensureHome that arrives mid-removal waits for it and builds a fresh disk', async () => {
