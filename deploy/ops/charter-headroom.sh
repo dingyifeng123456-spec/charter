@@ -37,7 +37,7 @@ rc=0
 today=$(date -u +%Y-%m-%d)
 unpaid=0
 if [ -r "$DATA/door-ledger.json.unpaid" ]; then
-  unpaid=$(jq -r --arg d "$today" 'if type == "object" and (.day | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.micro | type == "number" and . >= 0 and . == floor) then (if .day == $d then .micro else 0 end) else error end' "$DATA/door-ledger.json.unpaid" 2>/dev/null) || unpaid=invalid
+  unpaid=$(jq -se -r --arg d "$today" 'if length == 1 and (.[0] | type == "object" and (.day | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and ((.micro | type == "string" and test("^[0-9]+$")) or (.micro | type == "number" and . >= 0 and . == floor))) then (if .[0].day == $d then (.[0].micro | tostring) else "0" end) else error end' "$DATA/door-ledger.json.unpaid" 2>/dev/null) || unpaid=invalid
 fi
 unpaid_msg="unpaid door spend today $unpaid micro-USDC of the 500000 cap"
 if [ "$unpaid" = invalid ]; then

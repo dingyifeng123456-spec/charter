@@ -62,5 +62,23 @@ out=$(run); rc=$?
 [ "$rc" = 0 ] && echo "PASS exit 0 on other-day unpaid file" || { echo "FAIL exit $rc on other-day unpaid file"; echo "$out"; fails=1; }
 expect '^ok: unpaid door spend today 0 micro-USDC' "$out"
 
+# 7. The real ledger format: the door writes micro as a decimal string.
+echo "{\"day\":\"$today\",\"micro\":\"450000\"}" > "$T/data/door-ledger.json.unpaid"
+out=$(run); rc=$?
+[ "$rc" = 1 ] && echo "PASS exit 1 on string-micro unpaid past cap" || { echo "FAIL exit $rc on string-micro unpaid file"; echo "$out"; fails=1; }
+expect '^FAIL: unpaid door spend today 450000 micro-USDC' "$out"
+
+# 8. An empty unpaid file is unknown spend, never ok.
+: > "$T/data/door-ledger.json.unpaid"
+out=$(run); rc=$?
+[ "$rc" = 1 ] && echo "PASS exit 1 on empty unpaid file" || { echo "FAIL exit $rc on empty unpaid file"; echo "$out"; fails=1; }
+expect '^FAIL: unpaid-spend file does not parse' "$out"
+
+# 9. Two JSON documents in one file are unknown spend, never ok.
+printf '{"day":"%s","micro":"1"}\n{"day":"%s","micro":"2"}\n' "$today" "$today" > "$T/data/door-ledger.json.unpaid"
+out=$(run); rc=$?
+[ "$rc" = 1 ] && echo "PASS exit 1 on multi-document unpaid file" || { echo "FAIL exit $rc on multi-document unpaid file"; echo "$out"; fails=1; }
+expect '^FAIL: unpaid-spend file does not parse' "$out"
+
 echo
 if [ "$fails" = 0 ]; then echo "ok"; else echo "FAILED"; exit 1; fi
