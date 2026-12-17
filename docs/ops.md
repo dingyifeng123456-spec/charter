@@ -582,7 +582,7 @@ Checked on hel1, 2026-11-22, in a paid home (lease 4960a1a5): `apt-get update` a
 
 **Building images on a host with `charter-job-egress`.** That unit drops everything docker0 forwards, and `docker build` runs its steps on docker0, so a build step that needs the network (apt, a download) fails with `Temporary failure resolving`. Build with the host's network: `docker build --network host -t charter-home jobs/home`, and the same flag for `charter-hermes`. Tag the old images first (`docker tag charter-home:latest charter-home:pre-<date>`) so a bad build can be undone.
 
-**Home disk size, `CHARTER_HOME_DISK_GIB`.** Each new home gets a sparse ext4 image of that many GiB (default 2; hel1 runs 10 since 2026-11-22, on a 150 GB disk) and the offer advertises it as `home.diskGiB`. A home that already has a disk keeps it at the size it was made with. Before making a disk the host checks that free space, less what every existing image may still grow by (its full size less the blocks it holds), less the new disk, leaves 3 GiB; otherwise the open answers `boot_failed` (`no disk`). So the worst case, every disk full, never fills the host. What that costs: a renter who fills a disk and lets the lease lapse holds that space for the 7 days of retention, and enough of those refuse new homes until the sweep removes them. `du -sh --apparent-size <homes>/*/disk.img` against `du -sh` of the same shows committed against used.
+**Home disk size, `CHARTER_HOME_DISK_GIB`.** Each new home gets a sparse ext4 image of that many GiB (default 2; hel1 runs 10 since 2026-11-22, on a 150 GB disk) and the offer advertises it as `home.diskGiB`. A home that already has a disk keeps it at the size it was made with. Before making a disk the host checks that free space, less what every existing image may still grow by (its full size less the blocks it holds), less the new disk, leaves 3 GiB; otherwise the open answers `busy` (`no_disk`), and `home.free` never counts more slots than new disks fit. A renter coming back to a kept disk needs no new one. So the worst case, every disk full, never fills the host. What that costs: a renter who fills a disk and lets the lease lapse holds that space for its hold (1 day after a short stay, 7 after a long one), and enough of those refuse new homes until the sweep removes them. `du -sh --apparent-size <homes>/*/disk.img` against `du -sh` of the same shows committed against used.
 
 **Job DNS, `CHARTER_JOB_DNS`.** The fetch job looks each name up itself before it lets a request go
 (its guard against private addresses), so a job container needs a resolver. Docker's default hands it
@@ -641,9 +641,10 @@ limactl shell toon2 -- jq . ~/.local/share/charter/homes.json
 ```
 
 **The sweep.** Once an hour charter-host removes every home with no live lease whose `lastClosedAt`
-is more than 7 days old: the docker volume, the disk image, the onion keys and the record. A home
+is older than its hold (7 days once the home has paid 24 hours in all, 1 day before that; always 7 days for a home whose
+record has no `shortHold`, made before 2026-12-15's rule): the docker volume, the disk image, the onion keys and the record. A home
 whose lease closed without ever paying a tick is removed at close instead. Nothing else deletes a
-home. Before creating a disk the host refuses the open (`boot_failed`, no disk) when less than 3 GiB
+home. Before creating a disk the host refuses the open (`busy`, `no_disk`) when less than 3 GiB
 of the VM's disk would stay free.
 
 **What the operator can see.** The disk is plaintext and any container can be entered with `docker
@@ -668,7 +669,8 @@ Keep at least 1 USDC idle in that wallet: a host-channel top-up must not drain i
 `charter-usage-check.sh` (in the 5 minute check) sends Drew one Telegram message per event, never a
 reminder: a new lease from a wallet not in `FIRST_PARTY_PAYERS` (`/etc/charter-ops/env`), such a lease
 paying its second hour (a one-tick probe never does, so this is the signal of a real renter), a new grant
-pitch, and the judge's decision on it. The open message (👀) never says "renter": paying x402 crawlers open
+pitch, the judge's decision on it, and a new listing in the resident directory (🏘️, from `residents.json`; it
+says whether the listing's wallet is in `FIRST_PARTY_PAYERS`, and relisting from the same wallet sends nothing). The open message (👀) never says "renter": paying x402 crawlers open
 one-hour leases, and it notes when a wallet's earlier leases each paid one hour. Wallets in `PROBE_PAYERS`
 (known crawlers) get no open message; their second hour (🟢) is still sent. A lease paid by the door's
 allowance biller (`CHARTER_ALLOW_ADDRESS` in `/etc/charter-ops/env`) is judged by the account that approved
@@ -1027,9 +1029,11 @@ opened with no web address. Off means the name answers 404, no certificate is or
 lease status carries no `access.http`; SSH and the lease itself are untouched. `unblock` turns a running
 lease on again within a minute.
 
-**Grant homes have none.** A home the fund has approved or is paying for is opened with no web address
-(job arg `WEB=0`), and unblocking never turns one on. A lease its renter opens after the grant is over is
-an ordinary one.
+**Grant homes have none until the grantee pays.** A home the fund has approved or is paying for is opened
+with no web address (job arg `WEB=0`) while the grantee has paid no hour of their own. Once the fund sees
+an hour it did not pay (`renewedByGrantee`), the door turns the address on within a minute (the same
+pass that applies blocks), and it stays on after the grant ends. A block still wins. A lease its renter
+opens after a grant that ended unpaid is an ordinary one.
 
 **How it is wired.** The home's port 8080 is published on the host's loopback only (`127.0.0.1:<SSH
 port + 1000>`, so 23000 to 23099), never on the public address. `charter-host` runs a web router on

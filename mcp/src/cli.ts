@@ -19,7 +19,7 @@ export const USAGE = `usage:
   charter-mcp lease <leaseId>                   free: state, paid time left, SSH address, finished output
   charter-mcp receipt <leaseId>                 free: a finished job's signed receipt (the output's SHA-256), checked
   charter-mcp extend <leaseId> <hours>          PAID, one interval each: pay the next 1 to 24 intervals
-  charter-mcp pitch --name <n> --keys <keys.pub> --pitch-file <file> [--image charter-home | charter-hermes] [--link <https url>]
+  charter-mcp pitch --name <n> --keys <keys.pub> --pitch-file <file> [--image charter-home | charter-hermes] [--link <https url>] [--found-via <text>]
                                                 free: pitch the grant fund for a home (30 days, paid by the fund)
   charter-mcp grant --id <grantId> --token-file <file>
                                                 free: read your own grant (the full lease id once granted)
@@ -70,7 +70,17 @@ function parse(args: string[], known: string[]): { rest: string[]; flags: Record
 function waitOf(flags: Record<string, string>): number | undefined {
   if (flags.wait === undefined) return undefined;
   if (!/^\d{1,3}$/.test(flags.wait)) throw new UsageError('--wait takes a whole number of seconds, 10 to 240');
-  return Number(flags.wait);
+  const seconds = Number(flags.wait);
+  if (seconds < 10 || seconds > 240) throw new UsageError('--wait takes a whole number of seconds, 10 to 240');
+  return seconds;
+}
+
+/** Parses an extend hour count: leading zeros are accepted ('01' is 1), 0 and 25+ are refused. */
+function extendHoursOf(value: string): number {
+  if (!/^\d{1,2}$/.test(value)) throw new UsageError('extend takes a leaseId and a number of intervals, 1 to 24');
+  const hours = Number(value);
+  if (hours < 1 || hours > 24) throw new UsageError('extend takes a leaseId and a number of intervals, 1 to 24');
+  return hours;
 }
 
 function referralOf(flags: Record<string, string>): string | undefined {
@@ -132,11 +142,12 @@ export async function cli(argv: string[], io: CliIo): Promise<CliResult> {
       }
       case 'extend': {
         const { rest } = parse(args, []);
-        if (rest.length !== 2 || !/^\d{1,2}$/.test(rest[1]!)) throw new UsageError('extend takes a leaseId and a number of intervals, 1 to 24');
-        return ok(await io.actions().extend(rest[0]!, Number(rest[1])));
+        if (rest.length !== 2) throw new UsageError('extend takes a leaseId and a number of intervals, 1 to 24');
+        const hours = extendHoursOf(rest[1]!);
+        return ok(await io.actions().extend(rest[0]!, hours));
       }
       case 'pitch': {
-        const { rest, flags } = parse(args, ['name', 'keys', 'pitch-file', 'image', 'link']);
+        const { rest, flags } = parse(args, ['name', 'keys', 'pitch-file', 'image', 'link', 'found-via']);
         if (rest.length !== 0 || !flags.name || !flags.keys || !flags['pitch-file']) throw new UsageError('pitch takes --name, --keys <file> and --pitch-file <file>');
         const sshKeys = io
           .readFile(flags.keys)
@@ -146,6 +157,7 @@ export async function cli(argv: string[], io: CliIo): Promise<CliResult> {
         const p: Pitch = { name: flags.name, pitch: io.readFile(flags['pitch-file']).trim(), sshKeys };
         if (flags.image !== undefined) p.image = flags.image as Pitch['image'];
         if (flags.link !== undefined) p.link = flags.link;
+        if (flags['found-via'] !== undefined) p.foundVia = flags['found-via'];
         return ok(await io.actions().pitch(p));
       }
       case 'grant': {

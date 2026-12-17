@@ -489,9 +489,24 @@ test('fetch output drops the screenshots and long text is cut', async () => {
   assert.equal(out.pages[1].error, 'timeout');
   await assert.rejects(output(d, ID, 3), /output part 2 answered 404/);
   // The door's own count is not trusted past a bound.
-  await assert.rejects(output(d, ID, MAX_PARTS + 1), /at most 64 are read/);
-  await assert.rejects(output(d, ID, 1e9), /at most 64 are read/);
+  await assert.rejects(output(d, ID, MAX_PARTS + 1), new RegExp(`at most ${MAX_PARTS} are read`));
+  await assert.rejects(output(d, ID, 1e9), new RegExp(`at most ${MAX_PARTS} are read`));
   assert.equal(d.gets.length, 5);
+});
+
+test('an output the host may store whole, past 3 MiB, is read in every part the door serves', async () => {
+  // The host keeps result.json up to 8 MiB in 48 KiB parts, and the door serves up to 171 of them.
+  const PART = 48 * 1024;
+  const page = { url: 'https://a.example', text: 'z', jpegBase64: 'A'.repeat(3 * 1024 * 1024 + 1) };
+  const whole = Buffer.from(JSON.stringify({ pages: [page] }));
+  const parts = Math.ceil(whole.length / PART);
+  assert.ok(parts > 64, `${parts} parts`);
+  const routes: Record<string, Answer> = {};
+  for (let n = 0; n < parts; n++) {
+    routes[`/v1/leases/${ID}/output/${n}`] = { status: 200, body: { part: n, parts, data: whole.subarray(n * PART, (n + 1) * PART).toString('base64') } };
+  }
+  const out = (await output(fake(routes), ID, parts)) as { pages: any[] };
+  assert.deepEqual(out.pages, [{ url: 'https://a.example', text: 'z', screenshot: 'taken (not returned here; it is in the raw output part)' }]);
 });
 
 test('extend pays the next intervals in order from the host\'s own count', async () => {
@@ -570,6 +585,14 @@ test('pitch posts to /v1/grants and returns the token', async () => {
   assert.equal(d.spend.spent('2026-11-18'), 0n);
 });
 
+test('pitch sends foundVia trimmed, and leaves a blank one out', async () => {
+  const d = fake({}, rentOk);
+  await pitch(d, { name: 'Ada', pitch: 'x', sshKeys: [KEY], foundVia: '  an Exa search ' });
+  await pitch(d, { name: 'Ada', pitch: 'x', sshKeys: [KEY], foundVia: '   ' });
+  assert.equal((d.posts[0]!.json as { foundVia?: string }).foundVia, 'an Exa search');
+  assert.equal('foundVia' in (d.posts[1]!.json as object), false);
+});
+
 test('pitch checks its input before any request and names the door error when refused', async () => {
   const d = fake({});
   const base = { name: 'Ada', pitch: 'x', sshKeys: [KEY] };
@@ -582,9 +605,14 @@ test('pitch checks its input before any request and names the door error when re
     { ...base, sshKeys: [KEY, KEY, KEY, KEY, KEY, KEY, KEY, KEY, KEY] },
     { ...base, sshKeys: ['-----BEGIN OPENSSH PRIVATE KEY-----'] },
     { ...base, sshKeys: [JUNK_KEY] },
+    { ...base, sshKeys: [KEY.replace('test@charter', 'täst@laptop')] },
+    { ...base, sshKeys: [KEY.replace(' test@charter', ' \ttest@charter')] },
     { ...base, image: 'other' as any },
     { ...base, link: 'http://example.com' },
+    { ...base, link: 'https://user:secretpass@example.com/a' },
+    { ...base, link: 'https://user@example.com/a' },
     { ...base, link: 'https://e.com/' + 'a'.repeat(200) },
+    { ...base, foundVia: 'f'.repeat(201) },
   ]) await assert.rejects(pitch(d, bad), Error);
   assert.deepEqual(d.posts, []);
   const cases: [number, string, RegExp][] = [

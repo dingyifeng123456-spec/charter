@@ -24,8 +24,11 @@ export const LEASE_ID = /^[0-9a-f]{32}$/;
 
 /** Longest text handed back for one page or one stream, so a tool answer stays readable. */
 export const MAX_TEXT = 20_000;
-/** The most output parts and bytes read for one lease, whatever the door says there are. */
-export const MAX_PARTS = 64;
+/**
+ * The most output parts and bytes read for one lease, whatever the door says there are: the host's own output
+ * bound, 8 MiB in parts of 48 KiB, so 171 parts (the door's MAX_OUTPUT_PARTS in src/door/host-http.ts).
+ */
+export const MAX_PARTS = 171;
 export const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 /** Between two looks at a lease: the door caches a status for 5 s and each fresh look costs it a paid read. */
 export const POLL_MS = 5_000;
@@ -568,7 +571,9 @@ export async function extend(d: Deps, leaseId: string, hours: number): Promise<E
   return { leaseId, hoursPaid: paid, paidUsdc: microToUsdc(cost * BigInt(paid)), paidThrough: through, txs, ...(stopped ? { stopped } : {}) };
 }
 
-const SSH_KEY = /^(ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521)|ssh-rsa) ([A-Za-z0-9+/]+={0,2})( .*)?$/;
+// The comment, when present, is printable ASCII only: the same rule as the door's normalizeSshKeys
+// (src/jobs.ts) and the browser copy (web/keys.ts), so a key this client passes is not refused there.
+const SSH_KEY = /^(ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521)|ssh-rsa) ([A-Za-z0-9+/]+={0,2})(?: [\x20-\x7e]*)?$/;
 
 /**
  * Whether `b64` is a real SSH public key blob of `type` — the same rules as the door's src/jobs.ts
@@ -619,6 +624,8 @@ export interface Pitch {
   sshKeys: string[];
   image?: 'charter-home' | 'charter-hermes';
   link?: string;
+  /** Optional: how you found Charter. The door keeps it private and never shows it to the judge. */
+  foundVia?: string;
 }
 
 const GRANT_ERRORS: Record<string, string> = {
@@ -644,8 +651,22 @@ export async function pitch(d: Pick<Deps, 'post'>, p: Pitch): Promise<{ grantId:
   const bad = keys.find((k) => k.length > 1023 || !isSshKeyLine(k));
   if (bad !== undefined) throw new Error(/PRIVATE KEY/.test(bad) ? 'that is a private key. Pass the PUBLIC key line only (the .pub file); nothing was sent' : 'each key must be one public key line starting with ssh-ed25519, ecdsa-sha2-nistp256/384/521 or ssh-rsa');
   if (p.image !== undefined && p.image !== 'charter-home' && p.image !== 'charter-hermes') throw new Error('the image is charter-home or charter-hermes');
-  if (p.link !== undefined && (typeof p.link !== 'string' || p.link.length > 200 || !/^https:\/\//.test(p.link) || !URL.canParse(p.link))) throw new Error('the link is optional, https:// only, at most 200 characters');
-  const r = await d.post('/v1/grants', { name, pitch: text, sshKeys: keys, ...(p.image ? { image: p.image } : {}), ...(p.link ? { link: p.link } : {}) });
+  // The door publishes the link with the grant and refuses one carrying a username or password; refuse it
+  // here too, so a credential in the link never leaves this machine.
+  if (p.link !== undefined) {
+    let u: URL | undefined;
+    try {
+      u = typeof p.link === 'string' ? new URL(p.link) : undefined;
+    } catch {
+      u = undefined;
+    }
+    if (typeof p.link !== 'string' || p.link.length > 200 || !u || u.protocol !== 'https:' || u.username !== '' || u.password !== '') {
+      throw new Error('the link is optional, https:// only with no username or password in it, at most 200 characters');
+    }
+  }
+  if (p.foundVia !== undefined && (typeof p.foundVia !== 'string' || p.foundVia.length > 200)) throw new Error('foundVia is optional text, at most 200 characters');
+  const foundVia = p.foundVia?.trim();
+  const r = await d.post('/v1/grants', { name, pitch: text, sshKeys: keys, ...(p.image ? { image: p.image } : {}), ...(p.link ? { link: p.link } : {}), ...(foundVia ? { foundVia } : {}) });
   if (r.status !== 201 || typeof r.body?.grantId !== 'string' || typeof r.body?.grantToken !== 'string') throw grantRefusal(r);
   return { grantId: r.body.grantId, grantToken: r.body.grantToken, next: String(r.body.next ?? '') };
 }
